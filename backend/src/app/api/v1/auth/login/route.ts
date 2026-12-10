@@ -9,11 +9,13 @@ export async function POST(req: NextRequest) {
     const parsed = loginSchema.parse(body);
     const result = await login(parsed.username, parsed.password);
     const res = ok(result);
+    const isProd = process.env.NODE_ENV === "production";
     res.cookies.set("gdpt_token", result.token, {
       httpOnly: true,
-      sameSite: "lax",
+      secure: isProd,
+      sameSite: isProd ? "none" : "lax",
       path: "/",
-      maxAge: 60 * 60 * 24,
+      maxAge: 60 * 60 * 24 * 7,
     });
     return res;
   } catch (error) {

@@ -15,6 +15,7 @@ import { AttendancePage } from '../features/attendance/AttendancePage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { UsersPage } from '../features/users/UsersPage';
 import { AuditLogPage } from '../features/users/AuditLogPage';
+import { ProfilePage } from '../features/profile/ProfilePage';
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'reports', element: <ReportsPage /> },
       { path: 'users', element: <UsersPage /> },
       { path: 'audit-log', element: <AuditLogPage /> },
+      { path: 'profile', element: <ProfilePage /> },
     ],
   },
 ]);

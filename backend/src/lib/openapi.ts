@@ -254,10 +254,30 @@ export const openApiSpec = {
     "/api/v1/auth/me": {
       get: {
         tags: ["Auth"],
-        summary: "Lấy thông tin người dùng hiện tại",
+        summary: "Lấy thông tin hồ sơ người dùng hiện tại",
         responses: {
-          "200": { description: "Thông tin tài khoản đang đăng nhập" },
+          "200": { description: "Thông tin hồ sơ tài khoản đang đăng nhập" },
           "401": { description: "Chưa đăng nhập hoặc token hết hạn" },
+        },
+      },
+      patch: {
+        tags: ["Auth"],
+        summary: "Cập nhật hồ sơ cá nhân của người dùng hiện tại",
+        responses: {
+          "200": { description: "Hồ sơ sau khi cập nhật" },
+          "400": { description: "Dữ liệu không hợp lệ" },
+          "401": { description: "Chưa đăng nhập hoặc token hết hạn" },
+        },
+      },
+    },
+    "/api/v1/auth/change-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Đổi mật khẩu tài khoản hiện tại",
+        responses: {
+          "200": { description: "Đổi mật khẩu thành công" },
+          "400": { description: "Mật khẩu hiện tại sai hoặc mật khẩu mới không hợp lệ" },
+          "401": { description: "Chưa đăng nhập" },
         },
       },
     },

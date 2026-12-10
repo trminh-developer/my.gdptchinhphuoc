@@ -64,3 +64,173 @@ export async function login(username: string, password: string) {
     },
   };
 }
+
+const profileSelect = {
+  id: true,
+  username: true,
+  fullName: true,
+  role: true,
+  branchId: true,
+  teamId: true,
+  personId: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+  branch: { select: { id: true, code: true, name: true } },
+  team: { select: { id: true, code: true, name: true } },
+  person: {
+    select: {
+      id: true,
+      fullName: true,
+      phapDanh: true,
+      dateOfBirth: true,
+      gender: true,
+      phone: true,
+      email: true,
+      address: true,
+      huynhTruong: {
+        select: { id: true, code: true, status: true, joinDate: true },
+      },
+      doanSinh: {
+        select: { id: true, code: true, status: true, joinDate: true },
+      },
+      positionAssignments: {
+        where: { status: "ACTIVE" as const },
+        select: {
+          id: true,
+          scopeType: true,
+          startDate: true,
+          position: { select: { id: true, code: true, name: true } },
+          branch: { select: { id: true, name: true } },
+          team: { select: { id: true, name: true } },
+        },
+        orderBy: { startDate: "desc" as const },
+      },
+    },
+  },
+};
+
+export async function getProfile(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: profileSelect,
+  });
+
+  if (!user || !user.isActive) {
+    throw new ApiError(404, "Không tìm thấy hồ sơ người dùng.", "NOT_FOUND");
+  }
+
+  return user;
+}
+
+export async function updateProfile(
+  userId: string,
+  data: {
+    fullName?: string;
+    phapDanh?: string | null;
+    dateOfBirth?: string | null;
+    gender?: "MALE" | "FEMALE" | "OTHER";
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+  },
+) {
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, personId: true, isActive: true },
+  });
+
+  if (!existing || !existing.isActive) {
+    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
+  }
+
+  const trimmedName = data.fullName?.trim();
+
+  await prisma.$transaction(async (tx) => {
+    if (trimmedName) {
+      await tx.user.update({
+        where: { id: userId },
+        data: { fullName: trimmedName },
+      });
+    }
+
+    if (existing.personId) {
+      const personData: Record<string, unknown> = {};
+      if (trimmedName) personData.fullName = trimmedName;
+      if (data.phapDanh !== undefined) personData.phapDanh = data.phapDanh || null;
+      if (data.dateOfBirth !== undefined) {
+        personData.dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+      }
+      if (data.gender !== undefined) personData.gender = data.gender;
+      if (data.phone !== undefined) personData.phone = data.phone || null;
+      if (data.email !== undefined) personData.email = data.email || null;
+      if (data.address !== undefined) personData.address = data.address || null;
+
+      if (Object.keys(personData).length > 0) {
+        await tx.person.update({
+          where: { id: existing.personId },
+          data: personData,
+        });
+      }
+    }
+  });
+
+  await recordAuditLog({
+    userId,
+    action: "UPDATE_PROFILE",
+    entityType: "User",
+    entityId: userId,
+    details: { fullName: trimmedName },
+  });
+
+  return getProfile(userId);
+}
+
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, passwordHash: true, isActive: true },
+  });
+
+  if (!user || !user.isActive) {
+    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
+  }
+
+  const isCurrentValid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!isCurrentValid) {
+    throw new ApiError(
+      400,
+      "Mật khẩu hiện tại không chính xác.",
+      "INVALID_PASSWORD",
+    );
+  }
+
+  const isSamePassword = await bcrypt.compare(newPassword, user.passwordHash);
+  if (isSamePassword) {
+    throw new ApiError(
+      400,
+      "Mật khẩu mới phải khác mật khẩu hiện tại.",
+      "SAME_PASSWORD",
+    );
+  }
+
+  const newHash = await bcrypt.hash(newPassword, 10);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: newHash },
+  });
+
+  await recordAuditLog({
+    userId,
+    action: "CHANGE_PASSWORD",
+    entityType: "User",
+    entityId: userId,
+    details: { selfService: true },
+  });
+
+  return { changed: true, message: "Đổi mật khẩu thành công." };
+}

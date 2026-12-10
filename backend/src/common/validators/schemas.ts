@@ -35,6 +35,26 @@ export const updateUserSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const updateProfileSchema = z.object({
+  fullName: z.string().min(1, "Họ tên không được để trống").optional(),
+  phapDanh: z.string().nullable().optional(),
+  dateOfBirth: z.string().nullable().optional(),
+  gender: z.nativeEnum(Gender).optional(),
+  phone: z.string().nullable().optional(),
+  email: z
+    .string()
+    .email("Email không hợp lệ")
+    .nullable()
+    .optional()
+    .or(z.literal("")),
+  address: z.string().nullable().optional(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
+  newPassword: z.string().min(6, "Mật khẩu mới tối thiểu 6 ký tự"),
+});
+
 export const personInputSchema = z.object({
   fullName: z.string().min(1, "Họ và tên không được để trống"),
   phapDanh: z.string().nullable().optional(),

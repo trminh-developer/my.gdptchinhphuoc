@@ -34,6 +34,17 @@ export function setAuthSession(token: string, user: AuthUserInfo, remember = tru
   target.setItem(USER_KEY, JSON.stringify(user));
 }
 
+export function updateStoredUser(partial: Partial<AuthUserInfo>) {
+  const current = getStoredUser();
+  if (!current) return;
+  const updated = { ...current, ...partial };
+  if (sessionStorage.getItem(TOKEN_KEY)) {
+    sessionStorage.setItem(USER_KEY, JSON.stringify(updated));
+  } else if (localStorage.getItem(TOKEN_KEY)) {
+    localStorage.setItem(USER_KEY, JSON.stringify(updated));
+  }
+}
+
 export function clearAuthSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
@@ -81,7 +92,25 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   logout: () => apiFetch('/api/v1/auth/logout', { method: 'POST' }),
-  me: () => apiFetch<AuthUserInfo>('/api/v1/auth/me'),
+  me: () => apiFetch<any>('/api/v1/auth/me'),
+  updateProfile: (data: {
+    fullName?: string;
+    phapDanh?: string | null;
+    dateOfBirth?: string | null;
+    gender?: 'MALE' | 'FEMALE' | 'OTHER';
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+  }) =>
+    apiFetch<any>('/api/v1/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  changePassword: (data: { currentPassword: string; newPassword: string }) =>
+    apiFetch<{ changed: boolean; message: string }>('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 
   getOrganization: () => apiFetch<any>('/api/v1/organizations'),
   getBranches: () => apiFetch<any[]>('/api/v1/branches'),

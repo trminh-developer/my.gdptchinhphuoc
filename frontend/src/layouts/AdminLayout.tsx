@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { api, clearAuthSession, getStoredToken, getStoredUser } from "../services/api";
+import { getRoleLabel } from "../utils/roles";
 import {
   LayoutDashboard,
   Network,
@@ -15,6 +16,7 @@ import {
   BarChart3,
   ShieldCheck,
   History,
+  UserCircle,
   LogOut,
   Menu,
   X,
@@ -50,6 +52,7 @@ const navGroups = [
   {
     title: "Hệ thống",
     items: [
+      { to: "/profile", label: "Hồ sơ cá nhân", icon: UserCircle },
       { to: "/users", label: "Tài khoản & Phân quyền", icon: ShieldCheck },
       { to: "/audit-log", label: "Nhật ký hệ thống", icon: History },
     ],
@@ -207,7 +210,12 @@ export function AdminLayout() {
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C6A15B]" />
             </button>
             <div className="h-6 w-px bg-[#E2E8F0]" />
-            <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate("/profile")}
+              title="Xem hồ sơ cá nhân"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
               <div className="w-8 h-8 rounded-full bg-[#183B60] text-white text-xs font-semibold flex items-center justify-center">
                 {initials}
               </div>
@@ -216,10 +224,10 @@ export function AdminLayout() {
                   {user?.fullName || "Quản trị viên"}
                 </p>
                 <p className="text-[11px] text-[#64748B]">
-                  {user?.role || "ADMIN"}
+                  {getRoleLabel(user?.role)}
                 </p>
               </div>
-            </div>
+            </button>
           </div>
         </header>
 
