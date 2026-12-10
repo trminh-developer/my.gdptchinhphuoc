@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Be Vietnam Pro", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --color-primary: #183b60;
+  --color-primary-dark: #102a43;
+  --color-primary-deep: #002546;
+  --color-secondary: #c6a15b;
+  --color-tertiary: #3f7056;
+  --color-surface: #f5f7fa;
+  --color-card: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text-primary: #1e293b;
+  --color-text-secondary: #64748b;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
+}

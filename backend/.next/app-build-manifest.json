@@ -1,0 +1,104 @@
+{
+  "pages": {
+    "/api/v1/auth/login/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/auth/login/route.js"
+    ],
+    "/api/v1/reports/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/reports/route.js"
+    ],
+    "/api/v1/activities/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/activities/route.js"
+    ],
+    "/api/v1/audit-logs/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/audit-logs/route.js"
+    ],
+    "/api/v1/users/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/users/route.js"
+    ],
+    "/api/v1/branches/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/branches/route.js"
+    ],
+    "/api/v1/positions/assignments/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/positions/assignments/route.js"
+    ],
+    "/api/v1/positions/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/positions/route.js"
+    ],
+    "/api/v1/doan-sinhs/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/doan-sinhs/route.js"
+    ],
+    "/api/v1/huynh-truongs/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/huynh-truongs/route.js"
+    ],
+    "/api/v1/teams/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/teams/route.js"
+    ],
+    "/api/v1/doan-sinhs/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/doan-sinhs/[id]/route.js"
+    ],
+    "/api/v1/memberships/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/memberships/route.js"
+    ],
+    "/api/v1/organizations/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/organizations/route.js"
+    ],
+    "/api/v1/huynh-truongs/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/huynh-truongs/[id]/route.js"
+    ],
+    "/api/v1/positions/assignments/[id]/end/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/positions/assignments/[id]/end/route.js"
+    ],
+    "/api/v1/users/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/users/[id]/route.js"
+    ],
+    "/api/v1/teams/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/teams/[id]/route.js"
+    ],
+    "/api/v1/attendances/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/attendances/route.js"
+    ],
+    "/api/v1/activities/[id]/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/v1/activities/[id]/route.js"
+    ]
+  }
+}
