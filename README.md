@@ -1,3 +1,4 @@
+```
 ├── frontend/ # FRONTEND - REACT + VITE
 │ │
 │ ├── public/
@@ -132,3 +133,4 @@
 │
 ├── .gitignore
 └── README.md
+```
