@@ -198,6 +198,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ activityId, records }),
     }),
+  createAttendanceQr: (data: { activityId: string; branchId?: string; ttlMinutes?: number }) =>
+    apiFetch<{
+      token: string;
+      activityId: string;
+      activityCode: string;
+      activityTitle: string;
+      branchId: string | null;
+      ttlMinutes: number;
+      expiresAt: string;
+    }>('/api/v1/attendances/qr', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  checkInAttendanceQr: (token: string) =>
+    apiFetch<{
+      activityId: string;
+      activityCode: string;
+      activityTitle: string;
+      doanSinhId: string;
+      doanSinhName: string;
+      status: string;
+    }>('/api/v1/attendances/qr/checkin', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
 
   getUsers: () => apiFetch<any[]>('/api/v1/users'),
   createUser: (data: any) =>

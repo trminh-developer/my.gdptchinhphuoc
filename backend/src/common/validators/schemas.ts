@@ -156,6 +156,16 @@ export const batchAttendanceSchema = z.object({
   records: z.array(markAttendanceItemSchema).min(1),
 });
 
+export const createAttendanceQrSchema = z.object({
+  activityId: z.string().min(1, "Vui lòng chọn hoạt động"),
+  branchId: z.string().nullable().optional(),
+  ttlMinutes: z.number().int().min(1).max(15, "Mã QR tối đa 15 phút").optional(),
+});
+
+export const qrCheckInSchema = z.object({
+  token: z.string().min(1, "Thiếu mã QR điểm danh"),
+});
+
 export const createBranchSchema = z.object({
   code: z.string().min(1, "Mã ngành không được để trống"),
   name: z.string().min(1, "Tên ngành không được để trống"),
