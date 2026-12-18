@@ -7,6 +7,7 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
+import { generateUniqueUsername } from "@/common/utils/username";
 import {
   AuthUser,
   assertBranchAccess,
@@ -130,17 +131,7 @@ export async function createHuynhTruong(
     );
   }
 
-  const autoUsername = data.code.trim().toLowerCase();
-  const existingUser = await prisma.user.findUnique({
-    where: { username: autoUsername },
-  });
-  if (existingUser) {
-    throw new ApiError(
-      409,
-      `Tài khoản "${autoUsername}" đã tồn tại trên hệ thống.`,
-      "DUPLICATE_USERNAME",
-    );
-  }
+  const autoUsername = await generateUniqueUsername(data.fullName, data.code);
 
   const defaultPasswordHash = await bcrypt.hash("123456", 10);
 
