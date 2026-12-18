@@ -241,9 +241,9 @@ export function ProfilePage() {
         description="Quản lý thông tin tài khoản, hồ sơ nhân sự liên kết và mật khẩu đăng nhập."
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left summary column */}
-        <div className="space-y-6">
+        <div className="lg:col-span-5 space-y-6">
           <Card>
             <div className="flex flex-col items-center text-center">
               <div className="w-20 h-20 rounded-full bg-[#183B60] text-white text-2xl font-bold flex items-center justify-center mb-3 shadow-xs">
@@ -311,12 +311,12 @@ export function ProfilePage() {
               )}
 
               {profile.person?.email && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#64748B] flex items-center gap-2">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-[#64748B] flex items-center gap-2 shrink-0">
                     <Mail className="w-4 h-4" />
                     Email
                   </span>
-                  <span className="text-[#1E293B] truncate max-w-[180px]">
+                  <span className="text-[#1E293B] text-right break-all">
                     {profile.person.email}
                   </span>
                 </div>
@@ -364,7 +364,7 @@ export function ProfilePage() {
         </div>
 
         {/* Right edit forms column */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-7 space-y-6">
           <Card
             title="Thông tin cá nhân"
             subtitle={

@@ -16,10 +16,38 @@
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--color-surface);
     color: var(--color-text-primary);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS/mobile browsers from auto-zooming when focusing inputs < 16px,
+     while still allowing manual pinch-to-zoom */
+  @media (max-width: 1023px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   h1,
@@ -29,5 +57,15 @@
   h5,
   h6 {
     font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .overflow-x-auto table th {
+    white-space: nowrap;
   }
 }

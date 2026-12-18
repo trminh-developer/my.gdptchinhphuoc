@@ -174,7 +174,7 @@ export function UsersPage() {
         description="Quản lý tài khoản đăng nhập và phạm vi phân quyền theo đơn vị / ngành / đội."
         actions={
           isAdmin ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {selectedIds.length > 0 && (
                 <button
                   onClick={handleBulkDelete}

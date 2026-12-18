@@ -146,7 +146,7 @@ export function TeamsPage() {
         title={`Quản lý Đội (${teams.length} Đội)`}
         description="Mỗi ngành có 4 đội trực thuộc với chức danh phụ trách phù hợp theo ngành (BR02, BR05, BR08)."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={selectedBranch}
               onChange={(e) => handleBranchFilterChange(e.target.value)}
