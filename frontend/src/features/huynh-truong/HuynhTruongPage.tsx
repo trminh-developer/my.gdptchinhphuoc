@@ -214,7 +214,7 @@ export function HuynhTruongPage() {
         title="Quản lý Huynh trưởng"
         description="Danh sách Huynh trưởng Ban Thường Vụ và phụ trách các Ngành."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {selectedIds.length > 0 && (
               <button
                 onClick={handleBulkDelete}
@@ -236,7 +236,7 @@ export function HuynhTruongPage() {
       />
 
       <Card>
-        <div className="mb-4 flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 max-w-sm">
+        <div className="mb-4 flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 w-full sm:max-w-sm">
           <Search className="w-4 h-4 text-[#64748B]" />
           <input
             type="text"

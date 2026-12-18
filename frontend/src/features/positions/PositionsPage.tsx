@@ -144,7 +144,7 @@ export function PositionsPage() {
         title="Quản lý chức vụ & Bổ nhiệm"
         description="Theo dõi nhiệm kỳ chức vụ đơn vị, ngành và đội (BR06 - BR11)."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "ACTIVE" | "ENDED")}

@@ -124,7 +124,7 @@ export function BranchesPage() {
         title="Quản lý Ngành"
         description="Danh sách 5 Ngành theo quy định cơ cấu GĐPT (BR01, BR03, BR04)."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {selectedIds.length > 0 && (
               <button
                 onClick={handleBulkDelete}

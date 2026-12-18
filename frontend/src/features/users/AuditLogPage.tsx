@@ -13,10 +13,7 @@ export function AuditLogPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Nhật ký hệ thống (Audit Log)"
-        description="Theo dõi toàn bộ thao tác thay đổi dữ liệu trên hệ thống MySQL."
-      />
+      <PageHeader title="Nhật ký hệ thống" />
 
       <Card>
         <div className="overflow-x-auto">
