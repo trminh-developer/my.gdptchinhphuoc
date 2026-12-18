@@ -6,14 +6,14 @@ import { ApiError, ok, handleApiError } from "@/common/filters/api-error";
 
 export async function GET(req: NextRequest) {
   try {
-    await getAuthUser(req);
+    const user = await getAuthUser(req);
     const sp = req.nextUrl.searchParams;
     const activityId = sp.get("activityId");
     if (!activityId) {
       throw new ApiError(400, "Thiếu tham số activityId.", "BAD_REQUEST");
     }
     const branchId = sp.get("branchId") ?? undefined;
-    const data = await getAttendanceByActivity(activityId, branchId);
+    const data = await getAttendanceByActivity(user, activityId, branchId);
     return ok(data);
   } catch (error) {
     return handleApiError(error);
