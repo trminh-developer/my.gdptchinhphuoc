@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, clearAuthSession, getStoredToken, getStoredUser } from "../services/api";
-import { getRoleLabel } from "../utils/roles";
+import { canAccessRoute, getDefaultRoute, getRoleLabel } from "../utils/roles";
 import {
   LayoutDashboard,
   Network,
@@ -62,13 +62,36 @@ const navGroups = [
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const user = getStoredUser();
 
   useEffect(() => {
     if (!getStoredToken()) {
-      navigate("/login", { replace: true });
+      const target = `${location.pathname}${location.search}`;
+      const loginUrl =
+        target && target !== "/"
+          ? `/login?redirect=${encodeURIComponent(target)}`
+          : "/login";
+      navigate(loginUrl, { replace: true });
+      return;
     }
-  }, [navigate]);
+    if (user?.role && !canAccessRoute(user.role, location.pathname)) {
+      navigate(getDefaultRoute(user.role), { replace: true });
+    }
+  }, [navigate, location.pathname, location.search, user?.role]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sidebarOpen]);
 
   const handleLogout = async () => {
     try {
@@ -119,7 +142,9 @@ export function AdminLayout() {
             </div>
           </div>
           <button
-            className="lg:hidden text-slate-300 hover:text-white"
+            type="button"
+            aria-label="Đóng menu"
+            className="lg:hidden text-slate-300 hover:text-white p-1"
             onClick={() => setSidebarOpen(false)}
           >
             <X className="w-5 h-5" />
@@ -131,12 +156,9 @@ export function AdminLayout() {
           {navGroups
             .map((group) => ({
               ...group,
-              items: group.items.filter((item) => {
-                if (item.to === "/users") {
-                  return user?.role === "ADMIN" || user?.role === "BAN_THUONG_VU";
-                }
-                return true;
-              }),
+              items: group.items.filter((item) =>
+                canAccessRoute(user?.role, item.to),
+              ),
             }))
             .filter((group) => group.items.length > 0)
             .map((group) => (
@@ -186,16 +208,21 @@ export function AdminLayout() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="h-16 bg-white border-b border-[#E2E8F0] px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="flex items-center gap-3">
+        <header className="h-14 sm:h-16 bg-white border-b border-[#E2E8F0] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
-              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              type="button"
+              aria-label="Mở menu"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0"
               onClick={() => setSidebarOpen(true)}
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="hidden sm:flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-1.5 w-72">
-              <Search className="w-4 h-4 text-[#64748B]" />
+            <span className="sm:hidden text-sm font-bold text-[#102A43] truncate font-display">
+              GĐPT Chính Phước
+            </span>
+            <div className="hidden sm:flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-1.5 w-48 md:w-64 lg:w-72">
+              <Search className="w-4 h-4 text-[#64748B] shrink-0" />
               <input
                 type="text"
                 placeholder="Tìm nhanh Huynh trưởng, Đoàn sinh..."
@@ -232,7 +259,7 @@ export function AdminLayout() {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-4 lg:p-6 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
       </div>

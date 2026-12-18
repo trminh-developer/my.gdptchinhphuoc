@@ -5,7 +5,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
-import { api } from "../../services/api";
+import { api, getStoredUser } from "../../services/api";
 import { setSession } from "../../utils/storage";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -30,6 +30,7 @@ const emptyForm = {
 
 export function ActivitiesPage() {
   const navigate = useNavigate();
+  const isDoanSinh = getStoredUser()?.role === "DOAN_SINH";
   const [items, setItems] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
@@ -155,37 +156,43 @@ export function ActivitiesPage() {
     <div>
       <PageHeader
         title="Hoạt động sinh hoạt"
-        description="Quản lý lịch sinh hoạt toàn đơn vị, theo ngành và theo đội."
+        description={
+          isDoanSinh
+            ? "Xem lịch sinh hoạt của đơn vị, ngành và đội."
+            : "Quản lý lịch sinh hoạt toàn đơn vị, theo ngành và theo đội."
+        }
         actions={
-          <div className="flex items-center gap-2">
-            {items.length > 0 && (
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#64748B] bg-white border border-[#E2E8F0] rounded-lg cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={toggleSelectAll}
-                  className="rounded border-[#E2E8F0]"
-                />
-                Chọn tất cả
-              </label>
-            )}
-            {selectedIds.length > 0 && (
+          !isDoanSinh ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {items.length > 0 && (
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#64748B] bg-white border border-[#E2E8F0] rounded-lg cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleSelectAll}
+                    className="rounded border-[#E2E8F0]"
+                  />
+                  Chọn tất cả
+                </label>
+              )}
+              {selectedIds.length > 0 && (
+                <button
+                  onClick={handleBulkDelete}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Xóa đã chọn ({selectedIds.length})
+                </button>
+              )}
               <button
-                onClick={handleBulkDelete}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg cursor-pointer"
+                onClick={openAdd}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
-                <Trash2 className="w-4 h-4" />
-                Xóa đã chọn ({selectedIds.length})
+                <Plus className="w-4 h-4" />
+                Thêm hoạt động
               </button>
-            )}
-            <button
-              onClick={openAdd}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Thêm hoạt động
-            </button>
-          </div>
+            </div>
+          ) : undefined
         }
       />
 
@@ -208,12 +215,14 @@ export function ActivitiesPage() {
                 >
                   {STATUS_LABEL[act.status] || act.status}
                 </Badge>
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(act.id)}
-                  onChange={() => toggleSelect(act.id)}
-                  className="rounded border-[#E2E8F0] cursor-pointer"
-                />
+                {!isDoanSinh && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(act.id)}
+                    onChange={() => toggleSelect(act.id)}
+                    className="rounded border-[#E2E8F0] cursor-pointer"
+                  />
+                )}
               </div>
             }
           >
@@ -259,18 +268,22 @@ export function ActivitiesPage() {
                     <ClipboardCheck className="w-3.5 h-3.5" />
                     {act._count?.attendances ?? 0}
                   </button>
-                  <button
-                    onClick={() => openEdit(act)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] hover:text-[#183B60] cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(act.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-50 text-[#64748B] hover:text-red-600 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {!isDoanSinh && (
+                    <>
+                      <button
+                        onClick={() => openEdit(act)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] hover:text-[#183B60] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(act.id)}
+                        className="p-1.5 rounded-lg hover:bg-red-50 text-[#64748B] hover:text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

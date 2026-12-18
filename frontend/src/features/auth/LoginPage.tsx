@@ -1,14 +1,20 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Lock, User, AlertCircle } from "lucide-react";
 import { api, setAuthSession } from "../../services/api";
+import { canAccessRoute, getDefaultRoute } from "../../utils/roles";
 import { getLocal, setLocal } from "../../utils/storage";
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState(() => getLocal("gdpt_last_username", "admin"));
+  const [searchParams] = useSearchParams();
+  const [username, setUsername] = useState(() =>
+    getLocal("gdpt_last_username", "admin"),
+  );
   const [password, setPassword] = useState("admin123");
-  const [rememberMe, setRememberMe] = useState(() => getLocal("gdpt_remember_me", true));
+  const [rememberMe, setRememberMe] = useState(() =>
+    getLocal("gdpt_remember_me", true),
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -22,7 +28,17 @@ export function LoginPage() {
       setLocal("gdpt_remember_me", rememberMe);
       setLocal("gdpt_last_username", cleanUsername);
       setAuthSession(res.token, res.user, rememberMe);
-      navigate("/");
+      const redirectTo = searchParams.get("redirect");
+      const redirectPath = redirectTo ? redirectTo.split("?")[0] : "";
+      if (
+        redirectTo &&
+        redirectTo.startsWith("/") &&
+        canAccessRoute(res.user?.role, redirectPath)
+      ) {
+        navigate(redirectTo);
+      } else {
+        navigate(getDefaultRoute(res.user?.role));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
@@ -41,7 +57,7 @@ export function LoginPage() {
           />
           <h1 className="text-xl font-bold font-display">GĐPT Chính Phước</h1>
           <p className="text-xs text-slate-300 mt-1">
-            Hệ thống Quản lý Đoàn sinh & Cơ cấu Tổ chức
+            Hệ thống Quản lý Đoàn sinh
           </p>
         </div>
 
@@ -95,7 +111,7 @@ export function LoginPage() {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="rounded border-[#E2E8F0]"
               />
-              Ghi nhớ đăng nhập (LocalStorage)
+              Ghi nhớ đăng nhập
             </label>
           </div>
 

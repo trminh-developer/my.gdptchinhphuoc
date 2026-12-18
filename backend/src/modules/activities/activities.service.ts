@@ -1,8 +1,18 @@
-import { ActivityScope, ActivityStatus } from "@prisma/client";
+import { ActivityScope, ActivityStatus, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import { AuthUser, isUnitLevel } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
+
+function assertCanManageActivities(actor: AuthUser) {
+  if (actor.role === UserRole.DOAN_SINH) {
+    throw new ApiError(
+      403,
+      "Đoàn sinh chỉ được xem hoạt động, không có quyền tạo/sửa/xóa.",
+      "FORBIDDEN",
+    );
+  }
+}
 
 export async function listActivities(user: AuthUser, filter?: { branchId?: string; status?: ActivityStatus }) {
   const where: Record<string, unknown> = {};
@@ -47,6 +57,7 @@ export async function createActivity(
   },
 ) {
   let orgId = input.organizationId ?? null;
+  assertCanManageActivities(actor);
   if (input.scopeType === ActivityScope.UNIT && !orgId) {
     const org = await prisma.organization.findFirst();
     orgId = org?.id ?? null;
@@ -103,6 +114,7 @@ export async function updateActivity(
     status: ActivityStatus;
   }>,
 ) {
+  assertCanManageActivities(actor);
   const existing = await prisma.activity.findUnique({ where: { id } });
   if (!existing) {
     throw new ApiError(404, "Không tìm thấy hoạt động.", "NOT_FOUND");
@@ -142,6 +154,7 @@ export async function updateActivity(
 }
 
 export async function deleteActivity(actor: AuthUser, id: string) {
+  assertCanManageActivities(actor);
   const existing = await prisma.activity.findUnique({ where: { id } });
   if (!existing) {
     throw new ApiError(404, "Không tìm thấy hoạt động.", "NOT_FOUND");
