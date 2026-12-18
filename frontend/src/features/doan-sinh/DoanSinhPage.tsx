@@ -24,6 +24,7 @@ const emptyForm = {
   address: "",
   currentBranchId: "",
   currentTeamId: "",
+  positionId: "",
   status: "ACTIVE",
 };
 
@@ -31,23 +32,29 @@ export function DoanSinhPage() {
   const [items, setItems] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
+  const [positions, setPositions] = useState<any[]>([]);
   const [query, setQuery] = useState(() => getSession("gdpt_ds_query", ""));
   const [branchFilter, setBranchFilter] = useState(() => getSession("gdpt_ds_branch", "ALL"));
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
+  const [originalPositionId, setOriginalPositionId] = useState<string>("");
+  const [originalAssignmentId, setOriginalAssignmentId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
-    const [ds, brs, tms] = await Promise.all([
+    const [ds, brs, tms, pos] = await Promise.all([
       api.getDoanSinhs(),
       api.getBranches(),
       api.getTeams(),
+      api.getPositions(),
     ]);
     setItems(ds);
     setBranches(brs);
     setTeams(tms);
+    setPositions(pos);
     setSelectedIds((prev) => prev.filter((id) => ds.some((d: any) => d.id === id)));
   };
 
@@ -69,18 +76,27 @@ export function DoanSinhPage() {
     const defaultTeamId =
       teams.find((t) => t.branchId === defaultBranchId)?.id || "";
     setEditingId(null);
+    setEditingPersonId(null);
+    setOriginalPositionId("");
+    setOriginalAssignmentId(null);
     setError(null);
     setForm({
       ...emptyForm,
       code: `DS${String(items.length + 1).padStart(3, "0")}`,
       currentBranchId: defaultBranchId,
       currentTeamId: defaultTeamId,
+      positionId: "",
     });
     setModalOpen(true);
   };
 
   const openEdit = (item: any) => {
+    const activeAssign = item.person?.positionAssignments?.[0];
+    const currentPosId = activeAssign?.positionId || "";
     setEditingId(item.id);
+    setEditingPersonId(item.personId || item.person?.id || null);
+    setOriginalPositionId(currentPosId);
+    setOriginalAssignmentId(activeAssign?.id || null);
     setError(null);
     setForm({
       code: item.code,
@@ -94,6 +110,7 @@ export function DoanSinhPage() {
       address: item.person?.address || "",
       currentBranchId: item.currentBranchId || "",
       currentTeamId: item.currentTeamId || "",
+      positionId: currentPosId,
       status: item.status || "ACTIVE",
     });
     setModalOpen(true);
@@ -151,6 +168,7 @@ export function DoanSinhPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const today = new Date().toISOString().slice(0, 10);
     try {
       if (editingId) {
         await api.updateDoanSinh(editingId, {
@@ -162,15 +180,53 @@ export function DoanSinhPage() {
           address: form.address || null,
           status: form.status,
         });
+
+        if (editingPersonId && form.positionId !== originalPositionId) {
+          if (originalAssignmentId) {
+            await api.endPositionAssignment(originalAssignmentId, {
+              endDate: today,
+              note: "Cập nhật chức vụ từ hồ sơ Đoàn sinh",
+            });
+          }
+          if (form.positionId && form.currentTeamId) {
+            await api.assignPosition({
+              personId: editingPersonId,
+              positionId: form.positionId,
+              scopeType: "TEAM",
+              branchId: form.currentBranchId,
+              teamId: form.currentTeamId,
+              startDate: today,
+              replaceExisting: true,
+            });
+          }
+        }
       } else {
         const created = await api.createDoanSinh({
-          ...form,
+          code: form.code,
+          fullName: form.fullName,
           phapDanh: form.phapDanh || null,
+          dateOfBirth: form.dateOfBirth,
+          gender: form.gender,
+          phone: form.phone || null,
+          address: form.address || null,
+          currentBranchId: form.currentBranchId,
           currentTeamId: form.currentTeamId || null,
+          status: form.status,
         });
+        if (form.positionId && form.currentTeamId && created?.personId) {
+          await api.assignPosition({
+            personId: created.personId,
+            positionId: form.positionId,
+            scopeType: "TEAM",
+            branchId: form.currentBranchId,
+            teamId: form.currentTeamId,
+            startDate: today,
+            replaceExisting: true,
+          });
+        }
         if (created?.provisionedAccount) {
           alert(
-            `Đã thêm Đoàn sinh và tự động cấp tài khoản:\n- Tên đăng nhập: ${created.provisionedAccount.username}\n- Mật khẩu mặc định: ${created.provisionedAccount.defaultPassword}`
+            `Đã thêm Đoàn sinh và tự động cấp tài khoản:\n- Tên đăng nhập: ${created.provisionedAccount.username}\n- Mật khẩu: ${created.provisionedAccount.defaultPassword}`
           );
         }
       }
@@ -182,14 +238,16 @@ export function DoanSinhPage() {
   };
 
   const availableTeams = teams.filter((t) => t.branchId === form.currentBranchId);
+  const availableTeamPositions = positions.filter(
+    (p) => p.scopeType === "TEAM" && (!p.branchId || p.branchId === form.currentBranchId),
+  );
 
   return (
     <div>
       <PageHeader
         title="Quản lý Đoàn sinh"
-        description="Hồ sơ Đoàn sinh theo 5 Ngành và 20 Đội trực thuộc."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {selectedIds.length > 0 && (
               <button
                 onClick={handleBulkDelete}
@@ -212,7 +270,7 @@ export function DoanSinhPage() {
 
       <Card>
         <div className="mb-4 flex flex-col sm:flex-row gap-3">
-          <div className="flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 flex-1 max-w-sm">
+          <div className="flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 flex-1 w-full sm:max-w-sm">
             <Search className="w-4 h-4 text-[#64748B]" />
             <input
               type="text"
@@ -376,7 +434,7 @@ export function DoanSinhPage() {
                     onChange={(e) => {
                       const bId = e.target.value;
                       const firstTeam = teams.find((t) => t.branchId === bId)?.id || "";
-                      setForm({ ...form, currentBranchId: bId, currentTeamId: firstTeam });
+                      setForm({ ...form, currentBranchId: bId, currentTeamId: firstTeam, positionId: "" });
                     }}
                     className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
                     required
@@ -404,6 +462,26 @@ export function DoanSinhPage() {
                 </div>
               </>
             )}
+            <div>
+              <label className="block text-xs font-semibold mb-1">Chức vụ trong Đội</label>
+              <select
+                value={form.positionId}
+                disabled={!form.currentTeamId}
+                onChange={(e) => setForm({ ...form, positionId: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg disabled:bg-slate-100"
+              >
+                <option value="">
+                  {form.currentTeamId
+                    ? "-- Đoàn sinh (Không giữ chức vụ) --"
+                    : "-- Cần thuộc 1 Đội để giữ chức vụ --"}
+                </option>
+                {availableTeamPositions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="block text-xs font-semibold mb-1">Trạng thái</label>
               <select
