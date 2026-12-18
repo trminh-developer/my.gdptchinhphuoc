@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { api, clearAuthSession, getStoredToken, getStoredUser } from "../services/api";
 import { canAccessRoute, getDefaultRoute, getRoleLabel } from "../utils/roles";
+import { getLocal, setLocal } from "../utils/storage";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Footer } from "@/components/ui/Footer";
 import {
   LayoutDashboard,
   Network,
@@ -22,6 +30,8 @@ import {
   X,
   Bell,
   Search,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 
 const navGroups = [
@@ -61,7 +71,18 @@ const navGroups = [
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    getLocal("gdpt_sidebar_collapsed", false),
+  );
   const navigate = useNavigate();
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      setLocal("gdpt_sidebar_collapsed", next);
+      return next;
+    });
+  };
   const location = useLocation();
   const user = getStoredUser();
 
@@ -111,48 +132,124 @@ export function AdminLayout() {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] flex">
+    <div className="min-h-screen bg-[#F4F8F6] flex">
       {/* Mobile backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] z-30 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#102A43] text-white flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-40 w-64 ${
+          sidebarCollapsed ? "lg:w-[72px]" : "lg:w-64"
+        } lg:h-screen shrink-0 bg-[#1E4634] text-white flex flex-col transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Brand */}
-        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3">
-            <img
-              src="/assets/image/Logo%20pagoda.jpg"
-              alt="Logo GĐPT Chính Phước"
-              className="w-9 h-9 rounded-lg object-cover bg-white shrink-0"
-            />
-            <div>
-              <p className="text-sm font-bold leading-tight font-display">
-                GĐPT Chính Phước
-              </p>
-              <p className="text-[11px] text-slate-300">Quản lý Đoàn sinh</p>
+        <div
+          className={`h-16 flex items-center border-b border-white/10 shrink-0 transition-all duration-300 ${
+            sidebarCollapsed ? "px-5 lg:px-0 lg:justify-center group/brand relative" : "px-4 justify-between"
+          }`}
+        >
+          <AnimatePresence initial={false}>
+            {(!sidebarCollapsed || sidebarOpen) && (
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+                className={`flex items-center gap-3 min-w-0 ${sidebarCollapsed ? "lg:hidden" : ""}`}
+              >
+                <Link
+                  to={getDefaultRoute(user?.role)}
+                  onClick={() => setSidebarOpen(false)}
+                  className="flex items-center gap-3 min-w-0 rounded-lg hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
+                >
+                  <img
+                    src="/assets/image/Logo%20pagoda.jpg"
+                    alt="Logo GĐPT Chính Phước"
+                    className="w-9 h-9 rounded-lg object-cover bg-white shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-tight font-display truncate">
+                      GĐPT Chính Phước
+                    </p>
+                    <p className="text-[11px] text-slate-300 truncate">Quản lý Đoàn sinh</p>
+                  </div>
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {sidebarCollapsed && (
+            <div className="hidden lg:flex items-center justify-center relative w-10 h-10">
+              <img
+                src="/assets/image/Logo%20pagoda.jpg"
+                alt="Logo GĐPT Chính Phước"
+                className="w-9 h-9 rounded-lg object-cover bg-white transition-all duration-200 group-hover/brand:opacity-0 group-hover/brand:scale-90 group-focus-within/brand:opacity-0"
+              />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <motion.button
+                      whileHover={{ scale: 1.06 }}
+                      whileTap={{ scale: 0.94 }}
+                      type="button"
+                      aria-label="Mở rộng thanh bên"
+                      onClick={toggleSidebarCollapsed}
+                      className="absolute inset-0 inline-flex items-center justify-center rounded-lg text-slate-200 bg-white/10 hover:bg-white/15 hover:text-white opacity-0 scale-90 group-hover/brand:opacity-100 group-hover/brand:scale-100 focus-visible:opacity-100 focus-visible:scale-100 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
+                    />
+                  }
+                >
+                  <PanelLeftOpen className="w-5 h-5" />
+                </TooltipTrigger>
+                <TooltipContent side="right">Mở rộng thanh bên</TooltipContent>
+              </Tooltip>
             </div>
+          )}
+
+          <div className={`flex items-center gap-1 shrink-0 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <motion.button
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.94 }}
+                    type="button"
+                    aria-label="Thu gọn thanh bên"
+                    onClick={toggleSidebarCollapsed}
+                    className="hidden lg:inline-flex items-center justify-center p-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
+                  />
+                }
+              >
+                <PanelLeftClose className="w-5 h-5" />
+              </TooltipTrigger>
+              <TooltipContent side="right">Thu gọn thanh bên</TooltipContent>
+            </Tooltip>
+
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              className="lg:hidden text-slate-300 hover:text-white p-1"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-label="Đóng menu"
-            className="lg:hidden text-slate-300 hover:text-white p-1"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <nav className="flex-1 overflow-y-auto sidebar-scroll px-3 py-3 space-y-4">
           {navGroups
             .map((group) => ({
               ...group,
@@ -161,31 +258,68 @@ export function AdminLayout() {
               ),
             }))
             .filter((group) => group.items.length > 0)
-            .map((group) => (
+            .map((group, groupIndex) => (
             <div key={group.title}>
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              <p
+                className={`px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 whitespace-nowrap transition-opacity duration-200 ${
+                  sidebarCollapsed ? "lg:hidden" : ""
+                }`}
+              >
                 {group.title}
               </p>
+              {sidebarCollapsed && groupIndex > 0 && (
+                <div className="hidden lg:block border-t border-white/10 my-2" />
+              )}
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  return (
+                  const linkEl = (
                     <NavLink
                       key={item.to}
                       to={item.to}
                       end={item.to === "/"}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        `relative group flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] ${
+                          sidebarCollapsed ? "lg:justify-center lg:px-0 lg:py-2" : ""
+                        } ${
                           isActive
-                            ? "bg-[#183B60] text-white border-l-2 border-[#C6A15B]"
+                            ? "text-white"
                             : "text-slate-300 hover:bg-white/5 hover:text-white"
                         }`
                       }
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebar-active-indicator"
+                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                              className="absolute inset-0 rounded-lg bg-[#2F6B4F] border-l-2 border-[#C6A15B] shadow-xs"
+                            />
+                          )}
+                          <Icon className="w-4 h-4 shrink-0 relative z-10 transition-transform duration-150 group-hover:scale-110" />
+                          <span
+                            className={`truncate relative z-10 transition-all duration-200 ${
+                              sidebarCollapsed ? "lg:hidden" : "group-hover:translate-x-0.5"
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                        </>
+                      )}
                     </NavLink>
+                  );
+
+                  if (!sidebarCollapsed) return linkEl;
+
+                  return (
+                    <Tooltip key={item.to}>
+                      <TooltipTrigger render={<div className="w-full" />}>
+                        {linkEl}
+                      </TooltipTrigger>
+                      <TooltipContent side="right">{item.label}</TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -195,20 +329,40 @@ export function AdminLayout() {
 
         {/* Footer */}
         <div className="p-3 border-t border-white/10">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Đăng xuất</span>
-          </button>
+          {sidebarCollapsed ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Đăng xuất"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-3 px-3 lg:px-0 lg:justify-center py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
+                  />
+                }
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span className="lg:hidden">Đăng xuất</span>
+              </TooltipTrigger>
+              <TooltipContent side="right">Đăng xuất</TooltipContent>
+            </Tooltip>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>Đăng xuất</span>
+            </button>
+          )}
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar */}
-        <header className="h-14 sm:h-16 bg-white border-b border-[#E2E8F0] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+        <header className="h-14 sm:h-16 bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0] px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -218,10 +372,10 @@ export function AdminLayout() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="sm:hidden text-sm font-bold text-[#102A43] truncate font-display">
+            <span className="sm:hidden text-sm font-bold text-[#1E4634] truncate font-display">
               GĐPT Chính Phước
             </span>
-            <div className="hidden sm:flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-1.5 w-48 md:w-64 lg:w-72">
+            <div className="hidden sm:flex items-center gap-2 bg-[#F4F8F6] border border-[#E2E8F0] rounded-lg px-3 py-1.5 w-48 md:w-64 lg:w-72">
               <Search className="w-4 h-4 text-[#64748B] shrink-0" />
               <input
                 type="text"
@@ -232,36 +386,66 @@ export function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button className="relative p-2 rounded-lg text-[#64748B] hover:bg-slate-100">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C6A15B]" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Thông báo"
+                    className="relative p-2 rounded-lg text-[#64748B] hover:bg-slate-100 hover:text-[#1E293B] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B4F]/40"
+                  />
+                }
+              >
+                <Bell className="w-5 h-5" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C6A15B]" />
+              </TooltipTrigger>
+              <TooltipContent>Thông báo hệ thống</TooltipContent>
+            </Tooltip>
             <div className="h-6 w-px bg-[#E2E8F0]" />
-            <button
-              type="button"
-              onClick={() => navigate("/profile")}
-              title="Xem hồ sơ cá nhân"
-              className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-full bg-[#183B60] text-white text-xs font-semibold flex items-center justify-center">
-                {initials}
-              </div>
-              <div className="hidden md:block text-left">
-                <p className="text-xs font-semibold text-[#1E293B]">
-                  {user?.fullName || "Quản trị viên"}
-                </p>
-                <p className="text-[11px] text-[#64748B]">
-                  {getRoleLabel(user?.role)}
-                </p>
-              </div>
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => navigate("/profile")}
+                    className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B4F]/40"
+                  />
+                }
+              >
+                <div className="w-8 h-8 rounded-full bg-[#2F6B4F] text-white text-xs font-semibold flex items-center justify-center">
+                  {initials}
+                </div>
+                <div className="hidden md:block text-left">
+                  <p className="text-xs font-semibold text-[#1E293B]">
+                    {user?.fullName || "Quản trị viên"}
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    {getRoleLabel(user?.role)}
+                  </p>
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>Xem hồ sơ cá nhân</TooltipContent>
+            </Tooltip>
           </div>
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-3 sm:p-4 lg:p-6 max-w-7xl w-full mx-auto">
-          <Outlet />
+        <main
+          className={`flex-1 p-3 sm:p-4 lg:p-6 w-full mx-auto transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarCollapsed ? "max-w-screen-2xl" : "max-w-7xl"
+          }`}
+        >
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
+
+        <Footer wide={sidebarCollapsed} />
       </div>
     </div>
   );

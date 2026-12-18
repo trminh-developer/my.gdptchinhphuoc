@@ -161,7 +161,7 @@ export function PositionsPage() {
                 }
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Bổ nhiệm chức vụ
@@ -173,7 +173,7 @@ export function PositionsPage() {
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Nhân sự</th>
                 <th className="px-4 py-3 font-semibold">Chức vụ</th>
@@ -190,7 +190,7 @@ export function PositionsPage() {
                     {a.person?.fullName}
                     {a.person?.phapDanh ? ` (${a.person.phapDanh})` : ""}
                   </td>
-                  <td className="px-4 py-3 font-medium text-[#183B60]">
+                  <td className="px-4 py-3 font-medium text-[#2F6B4F]">
                     <span className="inline-flex items-center gap-1.5">
                       <Award className="w-4 h-4 text-[#C6A15B]" />
                       {a.position?.name}
@@ -352,7 +352,7 @@ export function PositionsPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg cursor-pointer"
             >
               Bổ nhiệm
             </button>

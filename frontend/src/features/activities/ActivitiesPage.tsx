@@ -186,7 +186,7 @@ export function ActivitiesPage() {
               )}
               <button
                 onClick={openAdd}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Thêm hoạt động
@@ -229,16 +229,16 @@ export function ActivitiesPage() {
             <div className="space-y-2 text-sm text-[#64748B]">
               {act.description && <p className="text-xs text-[#1E293B]">{act.description}</p>}
               <div className="flex items-center gap-2 text-xs">
-                <CalendarDays className="w-4 h-4 text-[#183B60]" />
+                <CalendarDays className="w-4 h-4 text-[#2F6B4F]" />
                 <span>{new Date(act.startTime).toLocaleString("vi-VN")}</span>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <MapPin className="w-4 h-4 text-[#183B60]" />
+                <MapPin className="w-4 h-4 text-[#2F6B4F]" />
                 <span>{act.location || "Chùa Chính Phước"}</span>
               </div>
               {act.picPerson && (
                 <div className="flex items-center gap-2 text-xs">
-                  <UserCheck className="w-4 h-4 text-[#183B60]" />
+                  <UserCheck className="w-4 h-4 text-[#2F6B4F]" />
                   <span>
                     Phụ trách: {act.picPerson.fullName}
                     {act.picPerson.phapDanh ? ` (${act.picPerson.phapDanh})` : ""}
@@ -246,7 +246,7 @@ export function ActivitiesPage() {
                 </div>
               )}
               <div className="pt-2 flex items-center justify-between border-t border-[#E2E8F0]">
-                <span className="text-xs font-medium text-[#183B60]">
+                <span className="text-xs font-medium text-[#2F6B4F]">
                   {act.scopeType === "UNIT"
                     ? "Toàn đơn vị"
                     : act.scopeType === "TEAM" && act.team?.name
@@ -263,7 +263,7 @@ export function ActivitiesPage() {
                       navigate("/attendance");
                     }}
                     title={`Điểm danh (${act._count?.attendances ?? 0} đã ghi)`}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 text-xs font-medium text-[#183B60] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 text-xs font-medium text-[#2F6B4F] cursor-pointer"
                   >
                     <ClipboardCheck className="w-3.5 h-3.5" />
                     {act._count?.attendances ?? 0}
@@ -272,7 +272,7 @@ export function ActivitiesPage() {
                     <>
                       <button
                         onClick={() => openEdit(act)}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] hover:text-[#183B60] cursor-pointer"
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] hover:text-[#2F6B4F] cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -460,7 +460,7 @@ export function ActivitiesPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg cursor-pointer"
             >
               Lưu
             </button>

@@ -246,7 +246,7 @@ export function ProfilePage() {
         <div className="lg:col-span-5 space-y-6">
           <Card>
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full bg-[#183B60] text-white text-2xl font-bold flex items-center justify-center mb-3 shadow-xs">
+              <div className="w-20 h-20 rounded-full bg-[#2F6B4F] text-white text-2xl font-bold flex items-center justify-center mb-3 shadow-xs">
                 {initials}
               </div>
               <h2 className="text-lg font-bold text-[#1E293B]">
@@ -343,7 +343,7 @@ export function ProfilePage() {
                   {profile.person.positionAssignments.map((pa) => (
                     <div
                       key={pa.id}
-                      className="flex items-start gap-3 p-3 rounded-lg bg-[#F5F7FA] border border-[#E2E8F0]"
+                      className="flex items-start gap-3 p-3 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0]"
                     >
                       <Award className="w-4 h-4 text-[#C6A15B] shrink-0 mt-0.5" />
                       <div className="min-w-0">
@@ -408,7 +408,7 @@ export function ProfilePage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     required
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                   />
                 </div>
               </div>
@@ -425,7 +425,7 @@ export function ProfilePage() {
                         value={phapDanh}
                         onChange={(e) => setPhapDanh(e.target.value)}
                         placeholder="VD: Nguyên Minh"
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                       />
                     </div>
 
@@ -437,7 +437,7 @@ export function ProfilePage() {
                         type="date"
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                       />
                     </div>
 
@@ -452,7 +452,7 @@ export function ProfilePage() {
                             e.target.value as "MALE" | "FEMALE" | "OTHER",
                           )
                         }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] bg-white focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] bg-white focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                       >
                         <option value="MALE">Nam</option>
                         <option value="FEMALE">Nữ</option>
@@ -471,7 +471,7 @@ export function ProfilePage() {
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="090xxxxxxx"
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                       />
                     </div>
 
@@ -484,7 +484,7 @@ export function ProfilePage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="email@example.com"
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                        className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                       />
                     </div>
                   </div>
@@ -498,7 +498,7 @@ export function ProfilePage() {
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="Nhập địa chỉ liên hệ"
-                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                      className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                     />
                   </div>
                 </>
@@ -508,7 +508,7 @@ export function ProfilePage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#183B60] text-white text-sm font-semibold hover:bg-[#102A43] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2F6B4F] text-white text-sm font-semibold hover:bg-[#1E4634] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>
@@ -546,7 +546,7 @@ export function ProfilePage() {
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                 />
               </div>
 
@@ -562,7 +562,7 @@ export function ProfilePage() {
                     required
                     minLength={6}
                     autoComplete="new-password"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                   />
                 </div>
 
@@ -578,7 +578,7 @@ export function ProfilePage() {
                     required
                     minLength={6}
                     autoComplete="new-password"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#183B60]/20 focus:border-[#183B60]"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/20 focus:border-[#2F6B4F]"
                   />
                 </div>
               </div>
@@ -587,7 +587,7 @@ export function ProfilePage() {
                 <button
                   type="submit"
                   disabled={savingPassword}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C6A15B] text-[#102A43] text-sm font-semibold hover:bg-[#b59049] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C6A15B] text-[#1E4634] text-sm font-semibold hover:bg-[#b59049] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>

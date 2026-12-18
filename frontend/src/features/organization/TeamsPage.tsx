@@ -35,7 +35,9 @@ export function TeamsPage() {
     const [t, b] = await Promise.all([api.getTeams(), api.getBranches()]);
     setTeams(t);
     setBranches(b);
-    setSelectedIds((prev) => prev.filter((id) => t.some((x: any) => x.id === id)));
+    setSelectedIds((prev) =>
+      prev.filter((id) => t.some((x: any) => x.id === id)),
+    );
   };
 
   useEffect(() => {
@@ -43,7 +45,9 @@ export function TeamsPage() {
   }, []);
 
   const filtered =
-    selectedBranch === "ALL" ? teams : teams.filter((t) => t.branchId === selectedBranch);
+    selectedBranch === "ALL"
+      ? teams
+      : teams.filter((t) => t.branchId === selectedBranch);
 
   const openAdd = () => {
     const defaultBranchId =
@@ -54,7 +58,8 @@ export function TeamsPage() {
       branchId: defaultBranchId,
       code: "",
       name: "",
-      displayOrder: teams.filter((t) => t.branchId === defaultBranchId).length + 1,
+      displayOrder:
+        teams.filter((t) => t.branchId === defaultBranchId).length + 1,
     });
     setModalOpen(true);
   };
@@ -102,7 +107,9 @@ export function TeamsPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} Đội đã chọn?`)) {
+    if (
+      !window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} Đội đã chọn?`)
+    ) {
       return;
     }
     let failed = 0;
@@ -150,7 +157,7 @@ export function TeamsPage() {
             <select
               value={selectedBranch}
               onChange={(e) => handleBranchFilterChange(e.target.value)}
-              className="px-3 py-2 text-sm bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#183B60]"
+              className="px-3 py-2 text-sm bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2F6B4F]"
             >
               <option value="ALL">Tất cả {branches.length} Ngành</option>
               {branches.map((b) => (
@@ -170,7 +177,7 @@ export function TeamsPage() {
             )}
             <button
               onClick={openAdd}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm Đội
@@ -182,7 +189,7 @@ export function TeamsPage() {
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
                   <input
@@ -197,14 +204,20 @@ export function TeamsPage() {
                 <th className="px-4 py-3 font-semibold">Ngành</th>
                 <th className="px-4 py-3 font-semibold">Phụ trách chính</th>
                 <th className="px-4 py-3 font-semibold">Phụ trách phó</th>
-                <th className="px-4 py-3 font-semibold text-center">Đoàn sinh</th>
+                <th className="px-4 py-3 font-semibold text-center">
+                  Đoàn sinh
+                </th>
                 <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {filtered.map((t) => {
-                const leader = t.positionAssignments?.find((pa: any) => pa.position?.isPrimary);
-                const deputy = t.positionAssignments?.find((pa: any) => !pa.position?.isPrimary);
+                const leader = t.positionAssignments?.find(
+                  (pa: any) => pa.position?.isPrimary,
+                );
+                const deputy = t.positionAssignments?.find(
+                  (pa: any) => !pa.position?.isPrimary,
+                );
                 return (
                   <tr key={t.id} className="hover:bg-[#F7F9FC]">
                     <td className="px-4 py-3">
@@ -215,8 +228,12 @@ export function TeamsPage() {
                         className="rounded border-[#E2E8F0] cursor-pointer"
                       />
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">{t.code}</td>
-                    <td className="px-4 py-3 font-semibold text-[#183B60]">{t.name}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">
+                      {t.code}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-[#2F6B4F]">
+                      {t.name}
+                    </td>
                     <td className="px-4 py-3">{t.branch?.name}</td>
                     <td className="px-4 py-3">
                       <span className="text-xs text-[#64748B] mr-1.5">
@@ -227,7 +244,7 @@ export function TeamsPage() {
                           {leader.person.fullName}
                         </span>
                       ) : (
-                        <Badge variant="warning">Khuyết</Badge>
+                        <Badge variant="warning">Thiếu</Badge>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -239,7 +256,7 @@ export function TeamsPage() {
                           {deputy.person.fullName}
                         </span>
                       ) : (
-                        <Badge variant="warning">Khuyết</Badge>
+                        <Badge variant="warning">Thiếu</Badge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center font-semibold">
@@ -249,7 +266,7 @@ export function TeamsPage() {
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => openEdit(t)}
-                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#183B60] hover:bg-slate-100 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#2F6B4F] hover:bg-slate-100 cursor-pointer"
                           title="Sửa"
                         >
                           <Pencil className="w-4 h-4" />
@@ -283,7 +300,9 @@ export function TeamsPage() {
             </div>
           )}
           <div>
-            <label className="block text-xs font-semibold mb-1">Ngành trực thuộc</label>
+            <label className="block text-xs font-semibold mb-1">
+              Ngành trực thuộc
+            </label>
             <select
               value={form.branchId}
               onChange={(e) => setForm({ ...form, branchId: e.target.value })}
@@ -311,7 +330,9 @@ export function TeamsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Tên Đội</label>
+              <label className="block text-xs font-semibold mb-1">
+                Tên Đội
+              </label>
               <input
                 type="text"
                 value={form.name}
@@ -323,11 +344,15 @@ export function TeamsPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Thứ tự hiển thị</label>
+            <label className="block text-xs font-semibold mb-1">
+              Thứ tự hiển thị
+            </label>
             <input
               type="number"
               value={form.displayOrder}
-              onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) })}
+              onChange={(e) =>
+                setForm({ ...form, displayOrder: Number(e.target.value) })
+              }
               className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
             />
           </div>
@@ -341,7 +366,7 @@ export function TeamsPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg hover:bg-[#102A43] cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg hover:bg-[#1E4634] cursor-pointer"
             >
               Lưu
             </button>

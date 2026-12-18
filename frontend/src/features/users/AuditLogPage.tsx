@@ -18,7 +18,7 @@ export function AuditLogPage() {
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Thời gian</th>
                 <th className="px-4 py-3 font-semibold">Người thực hiện</th>
@@ -39,7 +39,7 @@ export function AuditLogPage() {
                   <td className="px-4 py-3">
                     <Badge variant="info">{log.action}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-xs font-mono text-[#183B60]">
+                  <td className="px-4 py-3 text-xs font-mono text-[#2F6B4F]">
                     {log.entityType} ({log.entityId.slice(0, 8)}...)
                   </td>
                   <td className="px-4 py-3 text-xs text-[#64748B]">

@@ -23,10 +23,7 @@ export function ReportsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Báo cáo & Thống kê"
-        description="Tổng hợp số liệu quân số, chuyên cần và định biên chức vụ toàn đơn vị."
-      />
+      <PageHeader title="Báo cáo & Thống kê" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard
@@ -51,7 +48,7 @@ export function ReportsPage() {
           accent="green"
         />
         <StatCard
-          label="Vị trí còn khuyết"
+          label="Vị trí còn Thiếu"
           value={overview.totalVacantPositions}
           subtext="Đoàn trưởng / Đội trưởng / Đội phó"
           icon={<AlertCircle className="w-5 h-5" />}
@@ -62,27 +59,41 @@ export function ReportsPage() {
       <Card title="Thống kê chi tiết theo Ngành">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Ngành</th>
                 <th className="px-4 py-3 font-semibold text-center">Số Đội</th>
-                <th className="px-4 py-3 font-semibold text-center">Đoàn sinh</th>
-                <th className="px-4 py-3 font-semibold text-center">Huynh trưởng</th>
-                <th className="px-4 py-3 font-semibold text-center">Chuyên cần</th>
+                <th className="px-4 py-3 font-semibold text-center">
+                  Đoàn sinh
+                </th>
+                <th className="px-4 py-3 font-semibold text-center">
+                  Huynh trưởng
+                </th>
+                <th className="px-4 py-3 font-semibold text-center">
+                  Chuyên cần
+                </th>
                 <th className="px-4 py-3 font-semibold">Định biên</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {branchStats.map((b) => (
                 <tr key={b.id} className="hover:bg-[#F7F9FC]">
-                  <td className="px-4 py-3 font-semibold text-[#183B60]">{b.name}</td>
+                  <td className="px-4 py-3 font-semibold text-[#2F6B4F]">
+                    {b.name}
+                  </td>
                   <td className="px-4 py-3 text-center">{b.teamCount}</td>
-                  <td className="px-4 py-3 text-center font-semibold">{b.doanSinhCount}</td>
-                  <td className="px-4 py-3 text-center">{b.huynhTruongCount}</td>
-                  <td className="px-4 py-3 text-center font-medium">{b.attendanceRate}%</td>
+                  <td className="px-4 py-3 text-center font-semibold">
+                    {b.doanSinhCount}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {b.huynhTruongCount}
+                  </td>
+                  <td className="px-4 py-3 text-center font-medium">
+                    {b.attendanceRate}%
+                  </td>
                   <td className="px-4 py-3">
                     {b.vacantPositions > 0 ? (
-                      <Badge variant="warning">Khuyết {b.vacantPositions}</Badge>
+                      <Badge variant="warning">Thiếu {b.vacantPositions}</Badge>
                     ) : (
                       <Badge variant="success">Đủ định biên</Badge>
                     )}

@@ -226,7 +226,7 @@ export function HuynhTruongPage() {
             )}
             <button
               onClick={openAdd}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm Huynh trưởng
@@ -236,7 +236,7 @@ export function HuynhTruongPage() {
       />
 
       <Card>
-        <div className="mb-4 flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 w-full sm:max-w-sm">
+        <div className="mb-4 flex items-center gap-2 bg-[#F4F8F6] border border-[#E2E8F0] rounded-lg px-3 py-2 w-full sm:max-w-sm">
           <Search className="w-4 h-4 text-[#64748B]" />
           <input
             type="text"
@@ -249,7 +249,7 @@ export function HuynhTruongPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
                   <input
@@ -292,7 +292,7 @@ export function HuynhTruongPage() {
                     <td className="px-4 py-3">
                       {ht.branch?.name ? `Ngành ${ht.branch.name}` : "Ban Thường Vụ"}
                     </td>
-                    <td className="px-4 py-3 text-[#183B60] font-medium">{posNames}</td>
+                    <td className="px-4 py-3 text-[#2F6B4F] font-medium">{posNames}</td>
                     <td className="px-4 py-3 text-[#64748B]">{ht.person?.phone || "—"}</td>
                     <td className="px-4 py-3">
                       <Badge variant={ht.status === "ACTIVE" ? "success" : "warning"}>
@@ -303,7 +303,7 @@ export function HuynhTruongPage() {
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => openEdit(ht)}
-                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#183B60] hover:bg-slate-100 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#2F6B4F] hover:bg-slate-100 cursor-pointer"
                           title="Sửa"
                         >
                           <Pencil className="w-4 h-4" />
@@ -458,7 +458,7 @@ export function HuynhTruongPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg hover:bg-[#102A43] cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg hover:bg-[#1E4634] cursor-pointer"
             >
               Lưu
             </button>

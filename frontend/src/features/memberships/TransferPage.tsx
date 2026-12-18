@@ -179,7 +179,7 @@ export function TransferPage() {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg cursor-pointer"
             >
               <ArrowLeftRight className="w-4 h-4" />
               Xác nhận điều chuyển

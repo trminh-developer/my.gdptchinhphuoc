@@ -12,17 +12,16 @@ export function OrganizationPage() {
   }, []);
 
   const branches: any[] = org?.branches || [];
-  const totalTeams = branches.reduce((acc, b) => acc + (b.teams?.length || 0), 0);
-  const giaTruong = org?.positions?.find((p: any) => p.position?.code === "GIA_TRUONG");
+  const totalTeams = branches.reduce(
+    (acc, b) => acc + (b.teams?.length || 0),
+    0,
+  );
 
   return (
     <div>
-      <PageHeader
-        title="Sơ đồ tổ chức đơn vị"
-        description="Cơ cấu chuẩn GĐPT gồm 1 Đơn vị, 5 Ngành và 20 Đội trực thuộc (40 vị trí phụ trách đội)."
-      />
+      <PageHeader title="Sơ đồ tổ chức đơn vị" />
 
-      <Card className="mb-6 bg-[#102A43] text-white border-none">
+      <Card className="mb-6 bg-[#1E4634] text-white border-none">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-wider text-[#C6A15B] font-semibold">
@@ -31,12 +30,8 @@ export function OrganizationPage() {
             <h2 className="text-xl font-bold mt-1 font-display">
               {org?.name || "GĐPT Chính Phước"}
             </h2>
-            <p className="text-sm text-slate-300 mt-1">
-              Gia Trưởng:{" "}
-              {giaTruong
-                ? `${giaTruong.person.fullName}${giaTruong.person.phapDanh ? ` (${giaTruong.person.phapDanh})` : ""}`
-                : "Chưa bổ nhiệm"}{" "}
-              · {branches.length} Ngành · {totalTeams} Đội
+            <p className="text-sm text-slate-200 mt-1">
+              {branches.length} Ngành · {totalTeams} Đội trực thuộc
             </p>
           </div>
           <div className="flex gap-3">
@@ -69,14 +64,14 @@ export function OrganizationPage() {
               subtitle={`${branch.activeDoanSinhCount ?? 0} Đoàn sinh · ${branch.activeHuynhTruongCount ?? 0} Huynh trưởng · ${branch.teams?.length ?? 0} Đội`}
               action={
                 vacantCount > 0 ? (
-                  <Badge variant="warning">Khuyết {vacantCount}</Badge>
+                  <Badge variant="warning">Thiếu {vacantCount}</Badge>
                 ) : (
                   <Badge variant="success">Đủ định biên</Badge>
                 )
               }
             >
               <div className="space-y-3 text-sm">
-                <div className="p-2.5 rounded-lg bg-[#F5F7FA] border border-[#E2E8F0] space-y-1">
+                <div className="p-2.5 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0] space-y-1">
                   <div>
                     <p className="text-xs text-[#64748B]">Đoàn trưởng</p>
                     <p className="font-semibold text-[#1E293B]">
@@ -111,12 +106,14 @@ export function OrganizationPage() {
                       className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#E2E8F0] text-xs gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#1E293B]">{team.name}</p>
+                        <p className="font-semibold text-[#1E293B]">
+                          {team.name}
+                        </p>
                         <p className="text-[11px] text-[#64748B] truncate">
                           {branch.teamLeaderTitle}:{" "}
-                          {team.leader ? team.leader.person.fullName : "Khuyết"} ·{" "}
-                          {branch.teamDeputyTitle}:{" "}
-                          {team.deputy ? team.deputy.person.fullName : "Khuyết"}
+                          {team.leader ? team.leader.person.fullName : "Thiếu"}{" "}
+                          · {branch.teamDeputyTitle}:{" "}
+                          {team.deputy ? team.deputy.person.fullName : "Thiếu"}
                         </p>
                       </div>
                       <span className="text-[#64748B] shrink-0 font-medium">

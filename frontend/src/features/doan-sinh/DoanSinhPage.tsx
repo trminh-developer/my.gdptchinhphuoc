@@ -259,7 +259,7 @@ export function DoanSinhPage() {
             )}
             <button
               onClick={openAdd}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Thêm Đoàn sinh
@@ -270,7 +270,7 @@ export function DoanSinhPage() {
 
       <Card>
         <div className="mb-4 flex flex-col sm:flex-row gap-3">
-          <div className="flex items-center gap-2 bg-[#F5F7FA] border border-[#E2E8F0] rounded-lg px-3 py-2 flex-1 w-full sm:max-w-sm">
+          <div className="flex items-center gap-2 bg-[#F4F8F6] border border-[#E2E8F0] rounded-lg px-3 py-2 flex-1 w-full sm:max-w-sm">
             <Search className="w-4 h-4 text-[#64748B]" />
             <input
               type="text"
@@ -302,7 +302,7 @@ export function DoanSinhPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
                   <input
@@ -342,7 +342,7 @@ export function DoanSinhPage() {
                     </td>
                     <td className="px-4 py-3">{ds.currentBranch?.name}</td>
                     <td className="px-4 py-3">{ds.currentTeam?.name || "—"}</td>
-                    <td className="px-4 py-3 text-[#183B60] font-medium">{pos}</td>
+                    <td className="px-4 py-3 text-[#2F6B4F] font-medium">{pos}</td>
                     <td className="px-4 py-3">
                       <Badge variant={ds.status === "ACTIVE" ? "success" : "warning"}>
                         {STATUS_LABEL[ds.status] || ds.status}
@@ -352,7 +352,7 @@ export function DoanSinhPage() {
                       <div className="inline-flex items-center gap-1">
                         <button
                           onClick={() => openEdit(ds)}
-                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#183B60] hover:bg-slate-100 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#2F6B4F] hover:bg-slate-100 cursor-pointer"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -506,7 +506,7 @@ export function DoanSinhPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg hover:bg-[#102A43] cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg hover:bg-[#1E4634] cursor-pointer"
             >
               Lưu
             </button>

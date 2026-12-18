@@ -262,7 +262,7 @@ export function AttendancePage() {
                 type="button"
                 onClick={openQrModal}
                 disabled={!selectedActivityId}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#C6A15B] hover:bg-[#b08d4b] disabled:opacity-60 text-[#102A43] text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#C6A15B] hover:bg-[#b08d4b] disabled:opacity-60 text-[#1E4634] text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <QrCode className="w-4 h-4" />
                 Tạo mã QR
@@ -271,7 +271,7 @@ export function AttendancePage() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving || records.length === 0}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] disabled:opacity-60 text-white text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] disabled:opacity-60 text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 {saving ? "Đang lưu..." : "Lưu điểm danh"}
@@ -281,7 +281,7 @@ export function AttendancePage() {
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               Mở Camera quét QR
@@ -327,13 +327,13 @@ export function AttendancePage() {
               value={manualQrInput}
               onChange={(e) => setManualQrInput(e.target.value)}
               placeholder="Dán link hoặc mã QR điểm danh..."
-              className="flex-1 px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#183B60]"
+              className="flex-1 px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2F6B4F]"
             />
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#C6A15B] hover:bg-[#b08d4b] text-[#102A43] text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#C6A15B] hover:bg-[#b08d4b] text-[#1E4634] text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 Quét Camera
@@ -341,7 +341,7 @@ export function AttendancePage() {
               <button
                 type="submit"
                 disabled={checkingIn || !manualQrInput.trim()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] disabled:opacity-60 text-white text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] disabled:opacity-60 text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <QrCode className="w-4 h-4" />
                 {checkingIn ? "Đang xác nhận..." : "Xác nhận điểm danh"}
@@ -359,7 +359,7 @@ export function AttendancePage() {
           {canManage && (
             <Link
               to="/activities"
-              className="px-3 py-1.5 rounded-lg bg-[#183B60] text-white font-semibold hover:bg-[#102A43]"
+              className="px-3 py-1.5 rounded-lg bg-[#2F6B4F] text-white font-semibold hover:bg-[#1E4634]"
             >
               Tạo hoạt động ngay
             </Link>
@@ -408,7 +408,7 @@ export function AttendancePage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Mã ĐS</th>
                 <th className="px-4 py-3 font-semibold">Họ và tên</th>
@@ -518,7 +518,7 @@ export function AttendancePage() {
                 <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold">
                   <Clock className="w-3.5 h-3.5 text-[#C6A15B]" />
                   {secondsLeft > 0 ? (
-                    <span className="text-[#183B60]">
+                    <span className="text-[#2F6B4F]">
                       Hết hạn sau: {formatCountdown(secondsLeft)}
                     </span>
                   ) : (
@@ -549,7 +549,7 @@ export function AttendancePage() {
                   type="button"
                   onClick={() => handleGenerateQr(qrTtlMinutes)}
                   disabled={qrGenerating}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#183B60] hover:bg-[#102A43] text-white rounded-lg cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#2F6B4F] hover:bg-[#1E4634] text-white rounded-lg cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${qrGenerating ? "animate-spin" : ""}`} />
                   Tạo mã mới

@@ -189,7 +189,7 @@ export function UsersPage() {
                   setError(null);
                   setModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#183B60] hover:bg-[#102A43] text-white text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#2F6B4F] hover:bg-[#1E4634] text-white text-sm font-semibold rounded-lg cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Thêm tài khoản
@@ -208,7 +208,7 @@ export function UsersPage() {
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#F5F7FA] text-[#64748B] text-xs uppercase">
+            <thead className="bg-[#F4F8F6] text-[#64748B] text-xs uppercase">
               <tr>
                 {isAdmin && (
                   <th className="px-4 py-3 w-10">
@@ -245,14 +245,14 @@ export function UsersPage() {
                       />
                     </td>
                   )}
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-[#183B60]">
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-[#2F6B4F]">
                     {u.username}
                   </td>
                   <td className="px-4 py-3 font-medium text-[#1E293B]">
                     {u.fullName}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#183B60]">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F6B4F]">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#C6A15B]" />
                       {ROLE_LABEL[u.role] || u.role}
                     </span>
@@ -281,7 +281,7 @@ export function UsersPage() {
                         </button>
                         <button
                           onClick={() => toggleActive(u)}
-                          className="text-xs font-medium text-[#183B60] hover:underline cursor-pointer"
+                          className="text-xs font-medium text-[#2F6B4F] hover:underline cursor-pointer"
                         >
                           {u.isActive ? "Khóa" : "Mở khóa"}
                         </button>
@@ -465,7 +465,7 @@ export function UsersPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-semibold bg-[#183B60] text-white rounded-lg cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg cursor-pointer"
             >
               Tạo tài khoản
             </button>

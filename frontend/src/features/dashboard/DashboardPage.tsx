@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import {
   Users,
   UserCheck,
@@ -75,7 +76,7 @@ export function DashboardPage() {
           accent="green"
         />
         <StatCard
-          label="Vị trí còn khuyết"
+          label="Vị trí còn Thiếu"
           value={loading ? "..." : overview.totalVacantPositions}
           subtext="Cần bổ nhiệm phụ trách"
           icon={<AlertCircle className="w-5 h-5" />}
@@ -91,7 +92,9 @@ export function DashboardPage() {
         >
           <div className="space-y-4">
             {branchStats.map((branch) => {
-              const pct = Math.round((branch.doanSinhCount / totalDoanSinh) * 100);
+              const pct = Math.round(
+                (branch.doanSinhCount / totalDoanSinh) * 100,
+              );
               return (
                 <div key={branch.id} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
@@ -101,7 +104,7 @@ export function DashboardPage() {
                       </span>
                       {branch.vacantPositions > 0 && (
                         <Badge variant="warning">
-                          Khuyết {branch.vacantPositions} vị trí
+                          Thiếu {branch.vacantPositions} vị trí
                         </Badge>
                       )}
                     </div>
@@ -109,10 +112,12 @@ export function DashboardPage() {
                       {branch.doanSinhCount} Đoàn sinh ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 bg-[#F2F4F7] rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#183B60] rounded-full"
-                      style={{ width: `${pct}%` }}
+                  <div className="h-2.5 bg-[#F2F4F7] rounded-full overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.45, ease: "easeOut" }}
+                      className="h-full bg-gradient-to-r from-[#2F6B4F] to-[#3F8764] rounded-full"
                     />
                   </div>
                 </div>
@@ -121,17 +126,21 @@ export function DashboardPage() {
           </div>
         </Card>
 
-        <Card title="Hoạt động sắp tới" subtitle="Lịch sinh hoạt đơn vị & ngành">
+        <Card
+          title="Hoạt động sắp tới"
+          subtitle="Lịch sinh hoạt đơn vị & ngành"
+        >
           <div className="space-y-3">
             {activities.map((act) => {
-              const statusText = ACTIVITY_STATUS_LABEL[act.status] || act.status;
+              const statusText =
+                ACTIVITY_STATUS_LABEL[act.status] || act.status;
               return (
                 <div
                   key={act.id}
-                  className="p-3 rounded-lg border border-[#E2E8F0] bg-[#F7F9FC] space-y-1"
+                  className="p-3 rounded-lg border border-[#E2E8F0] bg-[#F7F9FC] hover:bg-white hover:border-[#CBD5E1] transition-colors duration-150 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#183B60]">
+                    <span className="text-xs font-semibold text-[#2F6B4F]">
                       {act.code}
                     </span>
                     <Badge
@@ -179,7 +188,7 @@ export function DashboardPage() {
                     {log.user?.fullName || "Hệ thống"}
                   </span>{" "}
                   — {log.action}{" "}
-                  <span className="text-[#183B60] font-semibold">
+                  <span className="text-[#2F6B4F] font-semibold">
                     {log.entityType}
                   </span>
                 </p>
