@@ -8,7 +8,10 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
-import { generateUniqueUsername } from "@/common/utils/username";
+import {
+  generateUniqueUsername,
+  resolveUpdatedUsername,
+} from "@/common/utils/username";
 import {
   AuthUser,
   assertBranchAccess,
@@ -344,16 +347,27 @@ export async function updateDoanSinh(
       });
     }
 
-    // Sync linked User account (fullName & isActive)
+    // Sync linked User account (fullName, username & isActive)
     const linkedUser = await tx.user.findUnique({
       where: { personId: existing.personId },
-      select: { id: true, role: true },
+      select: { id: true, role: true, username: true, fullName: true },
     });
     if (linkedUser) {
+      const trimmedName = data.fullName?.trim();
+      const nextUsername = await resolveUpdatedUsername({
+        currentUsername: linkedUser.username,
+        currentFullName: linkedUser.fullName,
+        nextFullName: trimmedName,
+        fallbackCode: existing.code,
+        userId: linkedUser.id,
+        db: tx,
+      });
+
       await tx.user.update({
         where: { id: linkedUser.id },
         data: {
-          ...(data.fullName !== undefined ? { fullName: data.fullName.trim() } : {}),
+          ...(trimmedName ? { fullName: trimmedName } : {}),
+          ...(nextUsername ? { username: nextUsername } : {}),
           ...(isStatusChanging
             ? { isActive: data.status === DoanSinhStatus.ACTIVE }
             : {}),

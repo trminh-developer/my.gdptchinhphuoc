@@ -2,8 +2,8 @@ export type BranchName =
   | 'Thanh Nữ'
   | 'Thiếu Nữ'
   | 'Thiếu Nam'
-  | 'Oanh Vũ Nam'
-  | 'Oanh Vũ Nữ';
+  | 'Nam Oanh Vũ'
+  | 'Nữ Oanh Vũ';
 
 export interface Branch {
   id: string;

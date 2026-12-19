@@ -39,12 +39,15 @@ const STATUS_BADGE: Record<
   UNMARKED: { label: "Chưa điểm danh", variant: "default" },
 };
 
-const MANAGER_ROLES = new Set(["ADMIN", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO"]);
+const MANAGER_ROLES = new Set(["ADMIN", "GIA_TRUONG", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO"]);
 
 export function AttendancePage() {
   const user = getStoredUser();
   const canManage = MANAGER_ROLES.has(user?.role || "");
-  const isUnitLevel = user?.role === "ADMIN" || user?.role === "BAN_THUONG_VU";
+  const isUnitLevel =
+    user?.role === "ADMIN" ||
+    user?.role === "GIA_TRUONG" ||
+    user?.role === "BAN_THUONG_VU";
   const isDoanSinh = user?.role === "DOAN_SINH";
 
   const [searchParams, setSearchParams] = useSearchParams();

@@ -137,7 +137,7 @@ export function ProfilePage() {
 
       const updated: ProfileResponse = await api.updateProfile(payload);
       applyProfileState(updated);
-      updateStoredUser({ fullName: updated.fullName });
+      updateStoredUser({ fullName: updated.fullName, username: updated.username });
       setProfileMsg({
         type: "success",
         text: "Cập nhật hồ sơ cá nhân thành công.",

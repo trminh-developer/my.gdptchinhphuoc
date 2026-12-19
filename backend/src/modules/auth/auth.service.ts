@@ -4,6 +4,23 @@ import { prisma } from "@/lib/prisma";
 import { JWT_SECRET, JWT_EXPIRES_IN } from "@/config/constants";
 import { ApiError } from "@/common/filters/api-error";
 import { recordAuditLog } from "@/common/decorators/audit";
+import { resolveUpdatedUsername } from "@/common/utils/username";
+
+export async function signAuthToken(user: {
+  id: string;
+  username: string;
+  role: string;
+}) {
+  return new SignJWT({
+    sub: user.id,
+    username: user.username,
+    role: user.role,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(JWT_EXPIRES_IN)
+    .sign(JWT_SECRET);
+}
 
 export async function login(username: string, password: string) {
   const user = await prisma.user.findUnique({
@@ -31,15 +48,11 @@ export async function login(username: string, password: string) {
     );
   }
 
-  const token = await new SignJWT({
-    sub: user.id,
+  const token = await signAuthToken({
+    id: user.id,
     username: user.username,
     role: user.role,
-  })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(JWT_EXPIRES_IN)
-    .sign(JWT_SECRET);
+  });
 
   await recordAuditLog({
     userId: user.id,
@@ -47,6 +60,45 @@ export async function login(username: string, password: string) {
     entityType: "User",
     entityId: user.id,
     details: { username: user.username, role: user.role },
+  });
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      branchId: user.branchId,
+      teamId: user.teamId,
+      personId: user.personId,
+      branch: user.branch,
+      team: user.team,
+    },
+  };
+}
+
+export async function refreshSession(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      branch: { select: { id: true, code: true, name: true } },
+      team: { select: { id: true, code: true, name: true } },
+    },
+  });
+
+  if (!user || !user.isActive) {
+    throw new ApiError(
+      401,
+      "Tài khoản không tồn tại hoặc đã bị khóa.",
+      "UNAUTHORIZED",
+    );
+  }
+
+  const token = await signAuthToken({
+    id: user.id,
+    username: user.username,
+    role: user.role,
   });
 
   return {
@@ -137,7 +189,7 @@ export async function updateProfile(
 ) {
   const existing = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, personId: true, isActive: true },
+    select: { id: true, personId: true, isActive: true, username: true, fullName: true },
   });
 
   if (!existing || !existing.isActive) {
@@ -148,9 +200,20 @@ export async function updateProfile(
 
   await prisma.$transaction(async (tx) => {
     if (trimmedName) {
+      const nextUsername = await resolveUpdatedUsername({
+        currentUsername: existing.username,
+        currentFullName: existing.fullName,
+        nextFullName: trimmedName,
+        userId,
+        db: tx,
+      });
+
       await tx.user.update({
         where: { id: userId },
-        data: { fullName: trimmedName },
+        data: {
+          fullName: trimmedName,
+          ...(nextUsername ? { username: nextUsername } : {}),
+        },
       });
     }
 

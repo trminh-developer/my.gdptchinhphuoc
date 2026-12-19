@@ -8,6 +8,7 @@ import { JWT_SECRET } from "@/config/constants";
 
 const ATTENDANCE_MANAGER_ROLES: UserRole[] = [
   UserRole.ADMIN,
+  UserRole.GIA_TRUONG,
   UserRole.BAN_THUONG_VU,
   UserRole.DOAN_TRUONG,
   UserRole.DOAN_PHO,

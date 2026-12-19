@@ -8,7 +8,7 @@ import { ok, handleApiError } from "@/common/filters/api-error";
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
-    requireRoles(user, [UserRole.ADMIN, UserRole.BAN_THUONG_VU]);
+    requireRoles(user, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
     const data = await listUsers();
     return ok(data);
   } catch (error) {

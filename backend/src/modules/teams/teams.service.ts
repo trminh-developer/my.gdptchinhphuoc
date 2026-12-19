@@ -74,6 +74,7 @@ export async function createTeam(
 ) {
   requireRoles(actor, [
     UserRole.ADMIN,
+    UserRole.GIA_TRUONG,
     UserRole.BAN_THUONG_VU,
     UserRole.DOAN_TRUONG,
     UserRole.DOAN_PHO,
@@ -134,6 +135,7 @@ export async function updateTeam(
 ) {
   requireRoles(actor, [
     UserRole.ADMIN,
+    UserRole.GIA_TRUONG,
     UserRole.BAN_THUONG_VU,
     UserRole.DOAN_TRUONG,
     UserRole.DOAN_PHO,
@@ -211,6 +213,7 @@ export async function updateTeam(
 export async function deleteTeam(id: string, actor: AuthUser) {
   requireRoles(actor, [
     UserRole.ADMIN,
+    UserRole.GIA_TRUONG,
     UserRole.BAN_THUONG_VU,
     UserRole.DOAN_TRUONG,
     UserRole.DOAN_PHO,

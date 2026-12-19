@@ -8,6 +8,7 @@ import { api, getStoredUser } from "../../services/api";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Quản trị viên",
+  GIA_TRUONG: "Gia Trưởng",
   BAN_THUONG_VU: "Ban Thường vụ",
   DOAN_TRUONG: "Đoàn trưởng",
   DOAN_PHO: "Đoàn phó",

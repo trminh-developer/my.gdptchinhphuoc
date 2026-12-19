@@ -35,7 +35,7 @@ export const BRANCH_DEFINITIONS = [
   },
   {
     code: "OVNAM",
-    name: "Oanh Vũ Nam",
+    name: "Nam Oanh Vũ",
     genderGroup: "MALE",
     teamLeaderTitle: "Đầu đàn",
     teamDeputyTitle: "Tứ đàn",
@@ -44,7 +44,7 @@ export const BRANCH_DEFINITIONS = [
   },
   {
     code: "OVNU",
-    name: "Oanh Vũ Nữ",
+    name: "Nữ Oanh Vũ",
     genderGroup: "FEMALE",
     teamLeaderTitle: "Đầu đàn",
     teamDeputyTitle: "Tứ đàn",

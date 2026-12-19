@@ -15,7 +15,6 @@ export async function POST(req: NextRequest) {
       secure: isProd,
       sameSite: isProd ? "none" : "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7,
     });
     return res;
   } catch (error) {

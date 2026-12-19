@@ -1,7 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { api, clearAuthSession, getStoredToken, getStoredUser } from "../services/api";
+import {
+  api,
+  clearAuthSession,
+  getStoredToken,
+  getStoredUser,
+  setAuthSession,
+  TOKEN_REFRESH_INTERVAL_MS,
+} from "../services/api";
 import { canAccessRoute, getDefaultRoute, getRoleLabel } from "../utils/roles";
 import { getLocal, setLocal } from "../utils/storage";
 import {
@@ -10,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Footer } from "@/components/ui/Footer";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import {
   LayoutDashboard,
   Network,
@@ -28,7 +42,6 @@ import {
   LogOut,
   Menu,
   X,
-  Bell,
   Search,
   PanelLeftClose,
   PanelLeftOpen,
@@ -102,6 +115,46 @@ export function AdminLayout() {
   }, [navigate, location.pathname, location.search, user?.role]);
 
   useEffect(() => {
+    if (!getStoredToken()) return;
+
+    let lastRefreshedAt = Date.now();
+    let refreshing = false;
+
+    const doRefresh = async () => {
+      if (refreshing || !getStoredToken()) return;
+      refreshing = true;
+      try {
+        const res = await api.refreshToken();
+        setAuthSession(res.token, res.user);
+        lastRefreshedAt = Date.now();
+      } catch {
+        // 401 is handled by apiFetch; transient network errors retry on next tick
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      doRefresh();
+    }, TOKEN_REFRESH_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastRefreshedAt >= TOKEN_REFRESH_INTERVAL_MS
+      ) {
+        doRefresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!sidebarOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSidebarOpen(false);
@@ -149,8 +202,8 @@ export function AdminLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-40 w-64 ${
-          sidebarCollapsed ? "lg:w-[72px]" : "lg:w-64"
+        className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-40 w-72 ${
+          sidebarCollapsed ? "lg:w-[72px]" : "lg:w-72"
         } lg:h-screen shrink-0 bg-[#1E4634] text-white flex flex-col transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
@@ -158,7 +211,9 @@ export function AdminLayout() {
         {/* Brand */}
         <div
           className={`h-16 flex items-center border-b border-white/10 shrink-0 transition-all duration-300 ${
-            sidebarCollapsed ? "px-5 lg:px-0 lg:justify-center group/brand relative" : "px-4 justify-between"
+            sidebarCollapsed
+              ? "px-5 lg:px-0 lg:justify-center group/brand relative"
+              : "px-4 justify-between"
           }`}
         >
           <AnimatePresence initial={false}>
@@ -182,9 +237,11 @@ export function AdminLayout() {
                   />
                   <div className="min-w-0">
                     <p className="text-sm font-bold leading-tight font-display truncate">
-                      GĐPT Chính Phước
+                      My GĐPT Chính Phước
                     </p>
-                    <p className="text-[11px] text-slate-300 truncate">Quản lý Đoàn sinh</p>
+                    <p className="text-[11px] text-slate-300 truncate">
+                      Quản lý Đoàn sinh
+                    </p>
                   </div>
                 </Link>
               </motion.div>
@@ -218,7 +275,9 @@ export function AdminLayout() {
             </div>
           )}
 
-          <div className={`flex items-center gap-1 shrink-0 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
+          <div
+            className={`flex items-center gap-1 shrink-0 ${sidebarCollapsed ? "lg:hidden" : ""}`}
+          >
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -259,72 +318,82 @@ export function AdminLayout() {
             }))
             .filter((group) => group.items.length > 0)
             .map((group, groupIndex) => (
-            <div key={group.title}>
-              <p
-                className={`px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 whitespace-nowrap transition-opacity duration-200 ${
-                  sidebarCollapsed ? "lg:hidden" : ""
-                }`}
-              >
-                {group.title}
-              </p>
-              {sidebarCollapsed && groupIndex > 0 && (
-                <div className="hidden lg:block border-t border-white/10 my-2" />
-              )}
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const linkEl = (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.to === "/"}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) =>
-                        `relative group flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] ${
-                          sidebarCollapsed ? "lg:justify-center lg:px-0 lg:py-2" : ""
-                        } ${
-                          isActive
-                            ? "text-white"
-                            : "text-slate-300 hover:bg-white/5 hover:text-white"
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && (
-                            <motion.span
-                              layoutId="sidebar-active-indicator"
-                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                              className="absolute inset-0 rounded-lg bg-[#2F6B4F] border-l-2 border-[#C6A15B] shadow-xs"
-                            />
-                          )}
-                          <Icon className="w-4 h-4 shrink-0 relative z-10 transition-transform duration-150 group-hover:scale-110" />
-                          <span
-                            className={`truncate relative z-10 transition-all duration-200 ${
-                              sidebarCollapsed ? "lg:hidden" : "group-hover:translate-x-0.5"
-                            }`}
-                          >
-                            {item.label}
-                          </span>
-                        </>
-                      )}
-                    </NavLink>
-                  );
+              <div key={group.title}>
+                <p
+                  className={`px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 whitespace-nowrap transition-opacity duration-200 ${
+                    sidebarCollapsed ? "lg:hidden" : ""
+                  }`}
+                >
+                  {group.title}
+                </p>
+                {sidebarCollapsed && groupIndex > 0 && (
+                  <div className="hidden lg:block border-t border-white/10 my-2" />
+                )}
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const linkEl = (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.to === "/"}
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                          `relative group flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] ${
+                            sidebarCollapsed
+                              ? "lg:justify-center lg:px-0 lg:py-2"
+                              : ""
+                          } ${
+                            isActive
+                              ? "text-white"
+                              : "text-slate-300 hover:bg-white/5 hover:text-white"
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            {isActive && (
+                              <motion.span
+                                layoutId="sidebar-active-indicator"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 380,
+                                  damping: 32,
+                                }}
+                                className="absolute inset-0 rounded-lg bg-[#2F6B4F] border-l-2 border-[#C6A15B] shadow-xs"
+                              />
+                            )}
+                            <Icon className="w-4 h-4 shrink-0 relative z-10 transition-transform duration-150 group-hover:scale-110" />
+                            <span
+                              className={`truncate relative z-10 transition-all duration-200 ${
+                                sidebarCollapsed
+                                  ? "lg:hidden"
+                                  : "group-hover:translate-x-0.5"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                          </>
+                        )}
+                      </NavLink>
+                    );
 
-                  if (!sidebarCollapsed) return linkEl;
+                    if (!sidebarCollapsed) return linkEl;
 
-                  return (
-                    <Tooltip key={item.to}>
-                      <TooltipTrigger render={<div className="w-full" />}>
-                        {linkEl}
-                      </TooltipTrigger>
-                      <TooltipContent side="right">{item.label}</TooltipContent>
-                    </Tooltip>
-                  );
-                })}
+                    return (
+                      <Tooltip key={item.to}>
+                        <TooltipTrigger render={<div className="w-full" />}>
+                          {linkEl}
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                          {item.label}
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
         </nav>
 
         {/* Footer */}
@@ -386,21 +455,7 @@ export function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Thông báo"
-                    className="relative p-2 rounded-lg text-[#64748B] hover:bg-slate-100 hover:text-[#1E293B] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6B4F]/40"
-                  />
-                }
-              >
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#C6A15B]" />
-              </TooltipTrigger>
-              <TooltipContent>Thông báo hệ thống</TooltipContent>
-            </Tooltip>
+            <NotificationBell />
             <div className="h-6 w-px bg-[#E2E8F0]" />
             <Tooltip>
               <TooltipTrigger

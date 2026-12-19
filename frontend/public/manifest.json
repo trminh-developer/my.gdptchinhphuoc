@@ -1,0 +1,26 @@
+{
+  "name": "GĐPT Chính Phước - Hệ thống Quản lý Đoàn sinh",
+  "short_name": "GĐPT Chính Phước",
+  "description": "Hệ thống Quản lý Đoàn sinh, Huynh trưởng và Sinh hoạt Đơn vị GĐPT Chính Phước",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F8F6",
+  "theme_color": "#1E4634",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/assets/image/Logo%20pagoda.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/image/Logo%20pagoda.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

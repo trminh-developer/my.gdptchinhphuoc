@@ -31,7 +31,7 @@ export function OrganizationPage() {
               {org?.name || "GĐPT Chính Phước"}
             </h2>
             <p className="text-sm text-slate-200 mt-1">
-              {branches.length} Ngành · {totalTeams} Đội trực thuộc
+              {branches.length} Ngành · {totalTeams} Đội
             </p>
           </div>
           <div className="flex gap-3">
@@ -98,7 +98,7 @@ export function OrganizationPage() {
                 </div>
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                    {branch.teams?.length ?? 0} Đội trực thuộc
+                    {branch.teams?.length ?? 0} Đội
                   </p>
                   {(branch.teams || []).map((team: any) => (
                     <div

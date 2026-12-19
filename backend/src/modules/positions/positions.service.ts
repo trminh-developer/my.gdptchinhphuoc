@@ -293,7 +293,10 @@ export async function assignPosition(
   if (linkedUser && linkedUser.role !== UserRole.ADMIN) {
     let syncedRole: UserRole = linkedUser.role;
     if (data.scopeType === PositionScope.UNIT) {
-      syncedRole = UserRole.BAN_THUONG_VU;
+      syncedRole =
+        position.code === "GIA_TRUONG"
+          ? UserRole.GIA_TRUONG
+          : UserRole.BAN_THUONG_VU;
     } else if (data.scopeType === PositionScope.BRANCH) {
       syncedRole =
         position.code === "DOAN_TRUONG"
@@ -405,13 +408,18 @@ async function syncUserRoleFromAssignments(personId: string) {
   let nextTeamId: string | null = null;
 
   const unitAsg = remaining.find((a) => a.scopeType === PositionScope.UNIT);
+  const gtAsg = remaining.find(
+    (a) => a.scopeType === PositionScope.UNIT && a.position.code === "GIA_TRUONG",
+  );
   const dtAsg = remaining.find(
     (a) => a.scopeType === PositionScope.BRANCH && a.position.code === "DOAN_TRUONG",
   );
   const branchAsg = remaining.find((a) => a.scopeType === PositionScope.BRANCH);
   const teamAsg = remaining.find((a) => a.scopeType === PositionScope.TEAM);
 
-  if (unitAsg) {
+  if (gtAsg) {
+    nextRole = UserRole.GIA_TRUONG;
+  } else if (unitAsg) {
     nextRole = UserRole.BAN_THUONG_VU;
   } else if (dtAsg) {
     nextRole = UserRole.DOAN_TRUONG;

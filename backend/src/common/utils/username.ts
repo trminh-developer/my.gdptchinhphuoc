@@ -33,10 +33,18 @@ export function buildBaseUsername(fullName: string, fallbackCode?: string): stri
 export async function generateUniqueUsername(
   fullName: string,
   fallbackCode?: string,
+  options?: {
+    excludeUserId?: string;
+    db?: { user: { findMany: typeof prisma.user.findMany } };
+  },
 ): Promise<string> {
   const base = buildBaseUsername(fullName, fallbackCode);
-  const existing = await prisma.user.findMany({
-    where: { username: { startsWith: base } },
+  const client = options?.db ?? prisma;
+  const existing = await client.user.findMany({
+    where: {
+      username: { startsWith: base },
+      ...(options?.excludeUserId ? { id: { not: options.excludeUserId } } : {}),
+    },
     select: { username: true },
   });
 
@@ -50,4 +58,36 @@ export async function generateUniqueUsername(
     suffix += 1;
   }
   return `${base}${suffix}`;
+}
+
+/**
+ * Resolve a new unique username when a user's full name changes or their
+ * existing username does not match their current full name.
+ * Returns undefined if already synced or the account is the reserved "admin" user.
+ */
+export async function resolveUpdatedUsername(params: {
+  currentUsername: string;
+  currentFullName: string;
+  nextFullName?: string;
+  fallbackCode?: string;
+  userId: string;
+  db?: { user: { findMany: typeof prisma.user.findMany } };
+}): Promise<string | undefined> {
+  const trimmedName = params.nextFullName?.trim();
+  if (!trimmedName || params.currentUsername === "admin") {
+    return undefined;
+  }
+
+  const expectedBase = buildBaseUsername(trimmedName, params.fallbackCode);
+  const isAlreadySynced = new RegExp(`^${expectedBase}\\d*$`).test(
+    params.currentUsername.toLowerCase(),
+  );
+  if (trimmedName === params.currentFullName && isAlreadySynced) {
+    return undefined;
+  }
+
+  return generateUniqueUsername(trimmedName, params.fallbackCode, {
+    excludeUserId: params.userId,
+    db: params.db,
+  });
 }

@@ -1,5 +1,6 @@
 export const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Quản trị viên",
+  GIA_TRUONG: "Gia Trưởng",
   BAN_THUONG_VU: "Ban Thường vụ",
   DOAN_TRUONG: "Đoàn trưởng",
   DOAN_PHO: "Đoàn phó",
@@ -21,6 +22,7 @@ const DOAN_SINH_PATHS = new Set([
 ]);
 
 const HUYNH_TRUONG_ROLES = new Set([
+  "GIA_TRUONG",
   "BAN_THUONG_VU",
   "DOAN_TRUONG",
   "DOAN_PHO",

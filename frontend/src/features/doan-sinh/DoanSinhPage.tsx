@@ -34,12 +34,16 @@ export function DoanSinhPage() {
   const [teams, setTeams] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
   const [query, setQuery] = useState(() => getSession("gdpt_ds_query", ""));
-  const [branchFilter, setBranchFilter] = useState(() => getSession("gdpt_ds_branch", "ALL"));
+  const [branchFilter, setBranchFilter] = useState(() =>
+    getSession("gdpt_ds_branch", "ALL"),
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
   const [originalPositionId, setOriginalPositionId] = useState<string>("");
-  const [originalAssignmentId, setOriginalAssignmentId] = useState<string | null>(null);
+  const [originalAssignmentId, setOriginalAssignmentId] = useState<
+    string | null
+  >(null);
   const [form, setForm] = useState(emptyForm);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,9 @@ export function DoanSinhPage() {
     setBranches(brs);
     setTeams(tms);
     setPositions(pos);
-    setSelectedIds((prev) => prev.filter((id) => ds.some((d: any) => d.id === id)));
+    setSelectedIds((prev) =>
+      prev.filter((id) => ds.some((d: any) => d.id === id)),
+    );
   };
 
   useEffect(() => {
@@ -66,8 +72,10 @@ export function DoanSinhPage() {
     const q = query.toLowerCase();
     const matchesQuery =
       ds.person?.fullName?.toLowerCase().includes(q) ||
+      ds.person?.phapDanh?.toLowerCase().includes(q) ||
       ds.code?.toLowerCase().includes(q);
-    const matchesBranch = branchFilter === "ALL" || ds.currentBranchId === branchFilter;
+    const matchesBranch =
+      branchFilter === "ALL" || ds.currentBranchId === branchFilter;
     return matchesQuery && matchesBranch;
   });
 
@@ -147,7 +155,11 @@ export function DoanSinhPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} Đoàn sinh đã chọn?`)) {
+    if (
+      !window.confirm(
+        `Bạn có chắc muốn xóa ${selectedIds.length} Đoàn sinh đã chọn?`,
+      )
+    ) {
       return;
     }
     let failed = 0;
@@ -226,7 +238,7 @@ export function DoanSinhPage() {
         }
         if (created?.provisionedAccount) {
           alert(
-            `Đã thêm Đoàn sinh và tự động cấp tài khoản:\n- Tên đăng nhập: ${created.provisionedAccount.username}\n- Mật khẩu: ${created.provisionedAccount.defaultPassword}`
+            `Đã thêm Đoàn sinh và tự động cấp tài khoản:\n- Tên đăng nhập: ${created.provisionedAccount.username}\n- Mật khẩu: ${created.provisionedAccount.defaultPassword}`,
           );
         }
       }
@@ -237,9 +249,13 @@ export function DoanSinhPage() {
     }
   };
 
-  const availableTeams = teams.filter((t) => t.branchId === form.currentBranchId);
+  const availableTeams = teams.filter(
+    (t) => t.branchId === form.currentBranchId,
+  );
   const availableTeamPositions = positions.filter(
-    (p) => p.scopeType === "TEAM" && (!p.branchId || p.branchId === form.currentBranchId),
+    (p) =>
+      p.scopeType === "TEAM" &&
+      (!p.branchId || p.branchId === form.currentBranchId),
   );
 
   return (
@@ -279,7 +295,7 @@ export function DoanSinhPage() {
                 setQuery(e.target.value);
                 setSession("gdpt_ds_query", e.target.value);
               }}
-              placeholder="Tìm theo mã, họ tên..."
+              placeholder="Tìm theo mã, họ tên, pháp danh..."
               className="bg-transparent text-sm w-full focus:outline-none"
             />
           </div>
@@ -314,6 +330,7 @@ export function DoanSinhPage() {
                 </th>
                 <th className="px-4 py-3 font-semibold">Mã</th>
                 <th className="px-4 py-3 font-semibold">Họ và tên</th>
+                <th className="px-4 py-3 font-semibold">Pháp danh</th>
                 <th className="px-4 py-3 font-semibold">Ngành</th>
                 <th className="px-4 py-3 font-semibold">Đội</th>
                 <th className="px-4 py-3 font-semibold">Chức vụ</th>
@@ -324,8 +341,9 @@ export function DoanSinhPage() {
             <tbody className="divide-y divide-[#E2E8F0]">
               {filtered.map((ds) => {
                 const pos =
-                  ds.person?.positionAssignments?.map((pa: any) => pa.position?.name).join(", ") ||
-                  "—";
+                  ds.person?.positionAssignments
+                    ?.map((pa: any) => pa.position?.name)
+                    .join(", ") || "—";
                 return (
                   <tr key={ds.id} className="hover:bg-[#F7F9FC]">
                     <td className="px-4 py-3">
@@ -336,15 +354,24 @@ export function DoanSinhPage() {
                         className="rounded border-[#E2E8F0] cursor-pointer"
                       />
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">{ds.code}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-[#64748B]">
+                      {ds.code}
+                    </td>
                     <td className="px-4 py-3 font-semibold text-[#1E293B]">
                       {ds.person?.fullName}
                     </td>
+                    <td className="px-4 py-3 text-[#64748B]">
+                      {ds.person?.phapDanh || "—"}
+                    </td>
                     <td className="px-4 py-3">{ds.currentBranch?.name}</td>
                     <td className="px-4 py-3">{ds.currentTeam?.name || "—"}</td>
-                    <td className="px-4 py-3 text-[#2F6B4F] font-medium">{pos}</td>
+                    <td className="px-4 py-3 text-[#2F6B4F] font-medium">
+                      {pos}
+                    </td>
                     <td className="px-4 py-3">
-                      <Badge variant={ds.status === "ACTIVE" ? "success" : "warning"}>
+                      <Badge
+                        variant={ds.status === "ACTIVE" ? "success" : "warning"}
+                      >
                         {STATUS_LABEL[ds.status] || ds.status}
                       </Badge>
                     </td>
@@ -385,7 +412,9 @@ export function DoanSinhPage() {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Mã Đoàn sinh</label>
+              <label className="block text-xs font-semibold mb-1">
+                Mã Đoàn sinh
+              </label>
               <input
                 type="text"
                 value={form.code}
@@ -396,7 +425,9 @@ export function DoanSinhPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Họ và tên</label>
+              <label className="block text-xs font-semibold mb-1">
+                Họ và tên
+              </label>
               <input
                 type="text"
                 value={form.fullName}
@@ -406,7 +437,20 @@ export function DoanSinhPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Giới tính</label>
+              <label className="block text-xs font-semibold mb-1">
+                Pháp danh
+              </label>
+              <input
+                type="text"
+                value={form.phapDanh}
+                onChange={(e) => setForm({ ...form, phapDanh: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Giới tính
+              </label>
               <select
                 value={form.gender}
                 onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -417,24 +461,36 @@ export function DoanSinhPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Ngày sinh</label>
+              <label className="block text-xs font-semibold mb-1">
+                Ngày sinh
+              </label>
               <input
                 type="date"
                 value={form.dateOfBirth}
-                onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, dateOfBirth: e.target.value })
+                }
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
               />
             </div>
             {!editingId && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Ngành</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    Ngành
+                  </label>
                   <select
                     value={form.currentBranchId}
                     onChange={(e) => {
                       const bId = e.target.value;
-                      const firstTeam = teams.find((t) => t.branchId === bId)?.id || "";
-                      setForm({ ...form, currentBranchId: bId, currentTeamId: firstTeam, positionId: "" });
+                      const firstTeam =
+                        teams.find((t) => t.branchId === bId)?.id || "";
+                      setForm({
+                        ...form,
+                        currentBranchId: bId,
+                        currentTeamId: firstTeam,
+                        positionId: "",
+                      });
                     }}
                     className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
                     required
@@ -447,10 +503,14 @@ export function DoanSinhPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Đội</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    Đội
+                  </label>
                   <select
                     value={form.currentTeamId}
-                    onChange={(e) => setForm({ ...form, currentTeamId: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, currentTeamId: e.target.value })
+                    }
                     className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
                   >
                     {availableTeams.map((t) => (
@@ -463,11 +523,15 @@ export function DoanSinhPage() {
               </>
             )}
             <div>
-              <label className="block text-xs font-semibold mb-1">Chức vụ trong Đội</label>
+              <label className="block text-xs font-semibold mb-1">
+                Chức vụ trong Đội
+              </label>
               <select
                 value={form.positionId}
                 disabled={!form.currentTeamId}
-                onChange={(e) => setForm({ ...form, positionId: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, positionId: e.target.value })
+                }
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg disabled:bg-slate-100"
               >
                 <option value="">
@@ -483,7 +547,9 @@ export function DoanSinhPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Trạng thái</label>
+              <label className="block text-xs font-semibold mb-1">
+                Trạng thái
+              </label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}

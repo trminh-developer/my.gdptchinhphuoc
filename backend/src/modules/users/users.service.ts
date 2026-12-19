@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import { AuthUser } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
+import { resolveUpdatedUsername } from "@/common/utils/username";
 
 export async function listUsers() {
   return prisma.user.findMany({
@@ -109,8 +110,17 @@ export async function updateUser(
     throw new ApiError(403, "Không thể khóa hoặc chỉnh sửa tài khoản Quản trị viên khác.", "FORBIDDEN");
   }
 
+  const trimmedName = data.fullName?.trim();
+  const nextUsername = await resolveUpdatedUsername({
+    currentUsername: existing.username,
+    currentFullName: existing.fullName,
+    nextFullName: trimmedName,
+    userId: id,
+  });
+
   const updateData: Record<string, unknown> = {
-    fullName: data.fullName,
+    fullName: trimmedName ?? data.fullName,
+    ...(nextUsername ? { username: nextUsername } : {}),
     role: data.role,
     branchId: data.branchId,
     teamId: data.teamId,

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import { AuthUser, isUnitLevel } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
+import { notifyUsersForNewActivity } from "@/modules/notifications/notifications.service";
 
 function assertCanManageActivities(actor: AuthUser) {
   if (actor.role === UserRole.DOAN_SINH) {
@@ -94,6 +95,12 @@ export async function createActivity(
     details: { code: activity.code, title: activity.title },
   });
 
+  try {
+    await notifyUsersForNewActivity(activity, actor.id);
+  } catch (err) {
+    console.error("Failed to create activity notifications:", err);
+  }
+
   return activity;
 }
 
@@ -168,6 +175,7 @@ export async function deleteActivity(actor: AuthUser, id: string) {
       });
       await tx.attendance.deleteMany({ where: { activityId: id } });
     }
+    await tx.notification.deleteMany({ where: { entityId: id } });
     await tx.activity.delete({ where: { id } });
   });
 

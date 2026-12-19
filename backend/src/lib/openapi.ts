@@ -202,7 +202,7 @@ export const openApiSpec = {
           fullName: { type: "string" },
           role: {
             type: "string",
-            enum: ["ADMIN", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO", "PHU_TRACH_DOI", "DOAN_SINH"],
+            enum: ["ADMIN", "GIA_TRUONG", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO", "PHU_TRACH_DOI", "DOAN_SINH"],
           },
           branchId: { type: "string", nullable: true },
           teamId: { type: "string", nullable: true },
@@ -217,7 +217,7 @@ export const openApiSpec = {
           password: { type: "string", minLength: 6 },
           role: {
             type: "string",
-            enum: ["ADMIN", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO", "PHU_TRACH_DOI", "DOAN_SINH"],
+            enum: ["ADMIN", "GIA_TRUONG", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO", "PHU_TRACH_DOI", "DOAN_SINH"],
           },
           branchId: { type: "string", nullable: true },
           teamId: { type: "string", nullable: true },

@@ -15,6 +15,7 @@ enum Gender {
 
 enum UserRole {
   ADMIN
+  GIA_TRUONG
   BAN_THUONG_VU
   DOAN_TRUONG
   DOAN_PHO
@@ -312,10 +313,11 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  branch    Branch?    @relation(fields: [branchId], references: [id])
-  team      Team?      @relation(fields: [teamId], references: [id])
-  person    Person?    @relation(fields: [personId], references: [id])
-  auditLogs AuditLog[]
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  team          Team?          @relation(fields: [teamId], references: [id])
+  person        Person?        @relation(fields: [personId], references: [id])
+  auditLogs     AuditLog[]
+  notifications Notification[]
 }
 
 model AuditLog {
@@ -331,4 +333,28 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+enum NotificationType {
+  ACTIVITY_CREATED
+  ACTIVITY_UPDATED
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(ACTIVITY_CREATED)
+  title     String
+  message   String
+  link      String?
+  entityId  String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([entityId])
 }

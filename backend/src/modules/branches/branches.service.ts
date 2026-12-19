@@ -74,7 +74,7 @@ export async function createBranch(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
 
   const code = data.code.trim().toUpperCase();
   const existing = await prisma.branch.findUnique({ where: { code } });
@@ -122,7 +122,7 @@ export async function updateBranch(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
 
   const existing = await prisma.branch.findUnique({ where: { id } });
   if (!existing) {
@@ -161,7 +161,7 @@ export async function updateBranch(
 }
 
 export async function deleteBranch(id: string, actor: AuthUser) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
 
   const existing = await prisma.branch.findUnique({
     where: { id },

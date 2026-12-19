@@ -86,7 +86,11 @@ export function requireRoles(user: AuthUser, allowedRoles: UserRole[]) {
 }
 
 export function isUnitLevel(user: AuthUser) {
-  return user.role === UserRole.ADMIN || user.role === UserRole.BAN_THUONG_VU;
+  return (
+    user.role === UserRole.ADMIN ||
+    user.role === UserRole.GIA_TRUONG ||
+    user.role === UserRole.BAN_THUONG_VU
+  );
 }
 
 export function assertBranchAccess(

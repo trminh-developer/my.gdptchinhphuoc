@@ -2,6 +2,7 @@ const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const TOKEN_KEY = 'gdpt_access_token';
 const USER_KEY = 'gdpt_user';
+export const TOKEN_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
 
 export interface AuthUserInfo {
   id: string;
@@ -14,11 +15,11 @@ export interface AuthUserInfo {
 }
 
 export function getStoredToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function getStoredUser(): AuthUserInfo | null {
-  const raw = sessionStorage.getItem(USER_KEY) || localStorage.getItem(USER_KEY);
+  const raw = sessionStorage.getItem(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as AuthUserInfo;
@@ -27,11 +28,10 @@ export function getStoredUser(): AuthUserInfo | null {
   }
 }
 
-export function setAuthSession(token: string, user: AuthUserInfo, remember = true) {
+export function setAuthSession(token: string, user: AuthUserInfo) {
   clearAuthSession();
-  const target = remember ? localStorage : sessionStorage;
-  target.setItem(TOKEN_KEY, token);
-  target.setItem(USER_KEY, JSON.stringify(user));
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export function updateStoredUser(partial: Partial<AuthUserInfo>) {
@@ -40,8 +40,6 @@ export function updateStoredUser(partial: Partial<AuthUserInfo>) {
   const updated = { ...current, ...partial };
   if (sessionStorage.getItem(TOKEN_KEY)) {
     sessionStorage.setItem(USER_KEY, JSON.stringify(updated));
-  } else if (localStorage.getItem(TOKEN_KEY)) {
-    localStorage.setItem(USER_KEY, JSON.stringify(updated));
   }
 }
 
@@ -90,6 +88,10 @@ export const api = {
     apiFetch<{ token: string; user: AuthUserInfo }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
+    }),
+  refreshToken: () =>
+    apiFetch<{ token: string; user: AuthUserInfo }>('/api/v1/auth/refresh', {
+      method: 'POST',
     }),
   logout: () => apiFetch('/api/v1/auth/logout', { method: 'POST' }),
   me: () => apiFetch<any>('/api/v1/auth/me'),
@@ -236,4 +238,27 @@ export const api = {
 
   getAuditLogs: (limit = 50) => apiFetch<any[]>(`/api/v1/audit-logs?limit=${limit}`),
   getReports: () => apiFetch<any>('/api/v1/reports'),
+
+  getNotifications: (limit = 20, unreadOnly = false) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (unreadOnly) qs.set('unreadOnly', 'true');
+    return apiFetch<{
+      items: Array<{
+        id: string;
+        type: 'ACTIVITY_CREATED' | 'ACTIVITY_UPDATED' | 'SYSTEM';
+        title: string;
+        message: string;
+        link: string | null;
+        entityId: string | null;
+        isRead: boolean;
+        readAt: string | null;
+        createdAt: string;
+      }>;
+      unreadCount: number;
+    }>(`/api/v1/notifications?${qs.toString()}`);
+  },
+  markNotificationRead: (id: string) =>
+    apiFetch<any>(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () =>
+    apiFetch<{ updatedCount: number }>('/api/v1/notifications/read-all', { method: 'POST' }),
 };
