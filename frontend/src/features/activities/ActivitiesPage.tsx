@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, CalendarDays, MapPin, Pencil, Trash2, UserCheck, ClipboardCheck } from "lucide-react";
+import {
+  Plus,
+  CalendarDays,
+  MapPin,
+  Pencil,
+  Trash2,
+  UserCheck,
+  ClipboardCheck,
+} from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
@@ -15,6 +23,90 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: "Hủy",
 };
 
+const DEFAULT_ACTIVITY_DURATION_MS = 2 * 60 * 60 * 1000;
+
+function formatVnDate(value: Date | string): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function formatVnTime(
+  value: Date | string,
+  separator: ":" | "h" = "h",
+): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${hh}${separator}${mm}`;
+}
+
+function parseVnDateAndTime(dateStr: string, timeStr: string): Date | null {
+  const dMatch = dateStr.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const tMatch = timeStr.trim().match(/^(\d{1,2})[:hH](\d{2})$/);
+  if (!dMatch || !tMatch) return null;
+
+  const day = Number(dMatch[1]);
+  const month = Number(dMatch[2]);
+  const year = Number(dMatch[3]);
+  const hour = Number(tMatch[1]);
+  const minute = Number(tMatch[2]);
+
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+
+  const parsed = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+function resolveActivityStatus(
+  currentStatus: string,
+  startTime: Date | string,
+  endTime?: Date | string | null,
+  nowMs: number = Date.now(),
+): string {
+  if (currentStatus === "CANCELLED") return "CANCELLED";
+  const startMs = new Date(startTime).getTime();
+  if (Number.isNaN(startMs)) return currentStatus;
+  const parsedEndMs = endTime ? new Date(endTime).getTime() : NaN;
+  const effectiveEndMs = Number.isNaN(parsedEndMs)
+    ? startMs + DEFAULT_ACTIVITY_DURATION_MS
+    : parsedEndMs;
+
+  if (currentStatus === "PLANNED") {
+    if (nowMs >= effectiveEndMs) return "COMPLETED";
+    if (nowMs >= startMs) return "ONGOING";
+    return "PLANNED";
+  }
+
+  if (currentStatus === "ONGOING" && nowMs >= effectiveEndMs) {
+    return "COMPLETED";
+  }
+
+  return currentStatus;
+}
+
 const emptyForm = {
   code: "",
   title: "",
@@ -23,7 +115,10 @@ const emptyForm = {
   branchId: "",
   teamId: "",
   picPersonId: "",
-  startTime: new Date().toISOString().slice(0, 16),
+  startDate: formatVnDate(new Date()),
+  startTime: formatVnTime(new Date(), ":"),
+  endDate: "",
+  endTime: "",
   location: "Chùa Chính Phước",
   status: "PLANNED",
 };
@@ -52,19 +147,52 @@ export function ActivitiesPage() {
     setBranches(brs);
     setTeams(tms);
     setHuynhTruongs(hts);
-    setSelectedIds((prev) => prev.filter((id) => acts.some((a: any) => a.id === id)));
+    setSelectedIds((prev) =>
+      prev.filter((id) => acts.some((a: any) => a.id === id)),
+    );
   };
 
   useEffect(() => {
     loadData().catch(console.error);
   }, []);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nowMs = Date.now();
+      let changed = false;
+      setItems((prev) =>
+        prev.map((act) => {
+          const nextStatus = resolveActivityStatus(
+            act.status,
+            act.startTime,
+            act.endTime,
+            nowMs,
+          );
+          if (nextStatus !== act.status) {
+            changed = true;
+            return { ...act, status: nextStatus };
+          }
+          return act;
+        }),
+      );
+      if (changed) {
+        loadData().catch(console.error);
+      }
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const openAdd = () => {
     setEditingId(null);
     setError(null);
+    const now = new Date();
     setForm({
       ...emptyForm,
-      code: `HD-${new Date().getFullYear()}-${String(items.length + 1).padStart(3, "0")}`,
+      startDate: formatVnDate(now),
+      startTime: formatVnTime(now, ":"),
+      endDate: "",
+      endTime: "",
+      code: `HD-${now.getFullYear()}-${String(items.length + 1).padStart(3, "0")}`,
     });
     setModalOpen(true);
   };
@@ -80,7 +208,10 @@ export function ActivitiesPage() {
       branchId: act.branchId || "",
       teamId: act.teamId || "",
       picPersonId: act.picPersonId || "",
-      startTime: new Date(act.startTime).toISOString().slice(0, 16),
+      startDate: formatVnDate(act.startTime),
+      startTime: formatVnTime(act.startTime, ":"),
+      endDate: act.endTime ? formatVnDate(act.endTime) : "",
+      endTime: act.endTime ? formatVnTime(act.endTime, ":") : "",
       location: act.location || "",
       status: act.status,
     });
@@ -103,7 +234,8 @@ export function ActivitiesPage() {
     );
   };
 
-  const allSelected = items.length > 0 && items.every((a) => selectedIds.includes(a.id));
+  const allSelected =
+    items.length > 0 && items.every((a) => selectedIds.includes(a.id));
 
   const toggleSelectAll = () => {
     setSelectedIds(allSelected ? [] : items.map((a) => a.id));
@@ -111,7 +243,11 @@ export function ActivitiesPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} hoạt động đã chọn?`)) {
+    if (
+      !window.confirm(
+        `Bạn có chắc muốn xóa ${selectedIds.length} hoạt động đã chọn?`,
+      )
+    ) {
       return;
     }
     let failed = 0;
@@ -129,16 +265,60 @@ export function ActivitiesPage() {
     }
   };
 
+  const computePreviewStatus = (
+    status: string,
+    startDateStr: string,
+    startTimeStr: string,
+    endDateStr: string,
+    endTimeStr: string,
+  ) => {
+    const startDt = parseVnDateAndTime(startDateStr, startTimeStr);
+    if (!startDt) return status;
+    const effectiveEndDateStr = endDateStr.trim() || startDateStr;
+    const endDt = endTimeStr.trim()
+      ? parseVnDateAndTime(effectiveEndDateStr, endTimeStr)
+      : null;
+    return resolveActivityStatus(status, startDt, endDt);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
+      const startDt = parseVnDateAndTime(form.startDate, form.startTime);
+      if (!startDt) {
+        setError("Vui lòng nhập ngày bắt đầu DD/MM/YYYY và giờ 24h");
+        return;
+      }
+
+      let endDt: Date | null = null;
+      if (form.endDate.trim() || form.endTime.trim()) {
+        const effectiveEndDate = form.endDate.trim() || form.startDate;
+        const effectiveEndTime = form.endTime.trim() || form.startTime;
+        endDt = parseVnDateAndTime(effectiveEndDate, effectiveEndTime);
+        if (!endDt) {
+          setError("Vui lòng nhập ngày kết thúc DD/MM/YYYY và giờ 24h hợp lệ.");
+          return;
+        }
+        if (endDt < startDt) {
+          setError("Thời gian kết thúc phải sau thời gian bắt đầu.");
+          return;
+        }
+      }
+
+      const nextStatus = resolveActivityStatus(form.status, startDt, endDt);
       const payload = {
-        ...form,
+        code: form.code,
+        title: form.title,
+        description: form.description,
+        scopeType: form.scopeType,
         branchId: form.scopeType !== "UNIT" ? form.branchId || null : null,
         teamId: form.scopeType === "TEAM" ? form.teamId || null : null,
         picPersonId: form.picPersonId || null,
-        startTime: new Date(form.startTime).toISOString(),
+        startTime: startDt.toISOString(),
+        endTime: endDt ? endDt.toISOString() : null,
+        location: form.location,
+        status: nextStatus,
       };
       if (editingId) {
         await api.updateActivity(editingId, payload);
@@ -227,10 +407,23 @@ export function ActivitiesPage() {
             }
           >
             <div className="space-y-2 text-sm text-[#64748B]">
-              {act.description && <p className="text-xs text-[#1E293B]">{act.description}</p>}
+              {act.description && (
+                <p className="text-xs text-[#1E293B]">{act.description}</p>
+              )}
               <div className="flex items-center gap-2 text-xs">
                 <CalendarDays className="w-4 h-4 text-[#2F6B4F]" />
-                <span>{new Date(act.startTime).toLocaleString("vi-VN")}</span>
+                <span>
+                  {formatVnDate(act.startTime)} ·{" "}
+                  {formatVnTime(act.startTime, "h")}
+                  {act.endTime
+                    ? ` → ${
+                        formatVnDate(act.endTime) ===
+                        formatVnDate(act.startTime)
+                          ? formatVnTime(act.endTime, "h")
+                          : `${formatVnDate(act.endTime)} · ${formatVnTime(act.endTime, "h")}`
+                      }`
+                    : ""}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <MapPin className="w-4 h-4 text-[#2F6B4F]" />
@@ -241,7 +434,9 @@ export function ActivitiesPage() {
                   <UserCheck className="w-4 h-4 text-[#2F6B4F]" />
                   <span>
                     Phụ trách: {act.picPerson.fullName}
-                    {act.picPerson.phapDanh ? ` (${act.picPerson.phapDanh})` : ""}
+                    {act.picPerson.phapDanh
+                      ? ` (${act.picPerson.phapDanh})`
+                      : ""}
                   </span>
                 </div>
               )}
@@ -304,7 +499,9 @@ export function ActivitiesPage() {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Mã hoạt động</label>
+              <label className="block text-xs font-semibold mb-1">
+                Mã hoạt động
+              </label>
               <input
                 type="text"
                 value={form.code}
@@ -314,7 +511,9 @@ export function ActivitiesPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Trạng thái</label>
+              <label className="block text-xs font-semibold mb-1">
+                Trạng thái
+              </label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -328,7 +527,9 @@ export function ActivitiesPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold mb-1">Tên hoạt động</label>
+            <label className="block text-xs font-semibold mb-1">
+              Tên hoạt động
+            </label>
             <input
               type="text"
               value={form.title}
@@ -339,18 +540,27 @@ export function ActivitiesPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Phạm vi</label>
+              <label className="block text-xs font-semibold mb-1">
+                Phạm vi
+              </label>
               <select
                 value={form.scopeType}
                 onChange={(e) => {
                   const scopeType = e.target.value;
                   const nextBranchId =
-                    scopeType === "UNIT" ? "" : form.branchId || branches[0]?.id || "";
+                    scopeType === "UNIT"
+                      ? ""
+                      : form.branchId || branches[0]?.id || "";
                   const nextTeamId =
                     scopeType === "TEAM"
                       ? teams.find((t) => t.branchId === nextBranchId)?.id || ""
                       : "";
-                  setForm({ ...form, scopeType, branchId: nextBranchId, teamId: nextTeamId });
+                  setForm({
+                    ...form,
+                    scopeType,
+                    branchId: nextBranchId,
+                    teamId: nextTeamId,
+                  });
                 }}
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
               >
@@ -361,7 +571,9 @@ export function ActivitiesPage() {
             </div>
             {form.scopeType !== "UNIT" && (
               <div>
-                <label className="block text-xs font-semibold mb-1">Ngành</label>
+                <label className="block text-xs font-semibold mb-1">
+                  Ngành
+                </label>
                 <select
                   value={form.branchId}
                   onChange={(e) => {
@@ -395,7 +607,9 @@ export function ActivitiesPage() {
                 >
                   <option value="">-- Chọn đội --</option>
                   {teams
-                    .filter((t) => !form.branchId || t.branchId === form.branchId)
+                    .filter(
+                      (t) => !form.branchId || t.branchId === form.branchId,
+                    )
                     .map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -405,10 +619,14 @@ export function ActivitiesPage() {
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold mb-1">Huynh trưởng phụ trách</label>
+              <label className="block text-xs font-semibold mb-1">
+                Huynh trưởng phụ trách
+              </label>
               <select
                 value={form.picPersonId}
-                onChange={(e) => setForm({ ...form, picPersonId: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, picPersonId: e.target.value })
+                }
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
               >
                 <option value="">-- Chưa chỉ định --</option>
@@ -422,31 +640,115 @@ export function ActivitiesPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1">Thời gian</label>
+              <label className="block text-xs font-semibold mb-1">
+                Ngày bắt đầu
+              </label>
               <input
-                type="datetime-local"
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                type="text"
+                placeholder="DD/MM/YYYY"
+                value={form.startDate}
+                onChange={(e) => {
+                  const startDate = e.target.value;
+                  const status = computePreviewStatus(
+                    form.status,
+                    startDate,
+                    form.startTime,
+                    form.endDate,
+                    form.endTime,
+                  );
+                  setForm({ ...form, startDate, status });
+                }}
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1">Địa điểm</label>
+              <label className="block text-xs font-semibold mb-1">
+                Giờ bắt đầu
+              </label>
               <input
                 type="text"
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder="vd: 00:00 hoặc 13:00"
+                value={form.startTime}
+                onChange={(e) => {
+                  const startTime = e.target.value;
+                  const status = computePreviewStatus(
+                    form.status,
+                    form.startDate,
+                    startTime,
+                    form.endDate,
+                    form.endTime,
+                  );
+                  setForm({ ...form, startTime, status });
+                }}
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
+                required
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Ngày kết thúc
+              </label>
+              <input
+                type="text"
+                placeholder="DD/MM/YYYY"
+                value={form.endDate}
+                onChange={(e) => {
+                  const endDate = e.target.value;
+                  const status = computePreviewStatus(
+                    form.status,
+                    form.startDate,
+                    form.startTime,
+                    endDate,
+                    form.endTime,
+                  );
+                  setForm({ ...form, endDate, status });
+                }}
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1">
+                Giờ kết thúc
+              </label>
+              <input
+                type="text"
+                placeholder="vd: 15:00"
+                value={form.endTime}
+                onChange={(e) => {
+                  const endTime = e.target.value;
+                  const status = computePreviewStatus(
+                    form.status,
+                    form.startDate,
+                    form.startTime,
+                    form.endDate,
+                    endTime,
+                  );
+                  setForm({ ...form, endTime, status });
+                }}
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
               />
             </div>
           </div>
           <div>
+            <label className="block text-xs font-semibold mb-1">Địa điểm</label>
+            <input
+              type="text"
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
+            />
+          </div>
+          <div>
             <label className="block text-xs font-semibold mb-1">Nội dung</label>
             <textarea
-              rows={2}
+              rows={3}
               value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
               className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg"
             />
           </div>

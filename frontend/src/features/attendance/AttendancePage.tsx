@@ -30,7 +30,10 @@ const STATUS_OPTIONS = [
 
 const STATUS_BADGE: Record<
   string,
-  { label: string; variant: "success" | "warning" | "danger" | "info" | "default" }
+  {
+    label: string;
+    variant: "success" | "warning" | "danger" | "info" | "default";
+  }
 > = {
   PRESENT: { label: "Có mặt", variant: "success" },
   LATE: { label: "Đi trễ", variant: "warning" },
@@ -39,7 +42,13 @@ const STATUS_BADGE: Record<
   UNMARKED: { label: "Chưa điểm danh", variant: "default" },
 };
 
-const MANAGER_ROLES = new Set(["ADMIN", "GIA_TRUONG", "BAN_THUONG_VU", "DOAN_TRUONG", "DOAN_PHO"]);
+const MANAGER_ROLES = new Set([
+  "ADMIN",
+  "GIA_TRUONG",
+  "BAN_THUONG_VU",
+  "DOAN_TRUONG",
+  "DOAN_PHO",
+]);
 
 export function AttendancePage() {
   const user = getStoredUser();
@@ -63,7 +72,10 @@ export function AttendancePage() {
   const [records, setRecords] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const [qrBanner, setQrBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [qrBanner, setQrBanner] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   // QR generation modal state
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -133,9 +145,10 @@ export function AttendancePage() {
     setQrBanner(null);
     try {
       const res = await api.checkInAttendanceQr(token);
+      const statusText = STATUS_BADGE[res.status]?.label || res.status;
       setQrBanner({
         type: "ok",
-        text: `Điểm danh thành công: ${res.doanSinhName} — ${res.activityCode} (${res.activityTitle}).`,
+        text: `Điểm danh thành công (${statusText}): ${res.doanSinhName} — ${res.activityCode} (${res.activityTitle}).`,
       });
       setSelectedActivityId(res.activityId);
       setSession("gdpt_att_activity", res.activityId);
@@ -144,7 +157,7 @@ export function AttendancePage() {
     } catch (err) {
       setQrBanner({
         type: "err",
-        text: err instanceof Error ? err.message : "Điểm danh bằng mã QR thất bại.",
+        text: err instanceof Error ? err.message : "Điểm danh thất bại.",
       });
     } finally {
       setCheckingIn(false);
@@ -166,7 +179,10 @@ export function AttendancePage() {
       return;
     }
     const updateTimer = () => {
-      const diff = Math.max(0, Math.floor((new Date(qrData.expiresAt).getTime() - Date.now()) / 1000));
+      const diff = Math.max(
+        0,
+        Math.floor((new Date(qrData.expiresAt).getTime() - Date.now()) / 1000),
+      );
       setSecondsLeft(diff);
     };
     updateTimer();
@@ -193,7 +209,8 @@ export function AttendancePage() {
     try {
       const res = await api.createAttendanceQr({
         activityId: selectedActivityId,
-        branchId: isUnitLevel && selectedBranchId ? selectedBranchId : undefined,
+        branchId:
+          isUnitLevel && selectedBranchId ? selectedBranchId : undefined,
         ttlMinutes: Math.min(15, Math.max(1, ttl)),
       });
       setQrData(res);
@@ -220,7 +237,10 @@ export function AttendancePage() {
     }
   };
 
-  const updateRow = (doanSinhId: string, patch: { status?: string; reason?: string }) => {
+  const updateRow = (
+    doanSinhId: string,
+    patch: { status?: string; reason?: string },
+  ) => {
     setRecords((prev) =>
       prev.map((r) => (r.doanSinhId === doanSinhId ? { ...r, ...patch } : r)),
     );
@@ -317,7 +337,11 @@ export function AttendancePage() {
       )}
 
       {isDoanSinh && (
-        <Card className="mb-4" title="Điểm danh bằng mã QR" subtitle="Quét mã QR từ Huynh trưởng hoặc dán đường dẫn điểm danh">
+        <Card
+          className="mb-4"
+          title="Điểm danh bằng mã QR"
+          subtitle="Quét mã QR từ Huynh trưởng hoặc dán đường dẫn điểm danh"
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -357,7 +381,8 @@ export function AttendancePage() {
       {activities.length === 0 && (
         <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex flex-wrap items-center justify-between gap-2">
           <span>
-            Chưa có hoạt động sinh hoạt nào trong hệ thống nên chưa thể tạo mã QR hoặc điểm danh.
+            Chưa có hoạt động sinh hoạt nào trong hệ thống nên chưa thể tạo mã
+            QR hoặc điểm danh.
           </span>
           {canManage && (
             <Link
@@ -423,7 +448,10 @@ export function AttendancePage() {
             <tbody className="divide-y divide-[#E2E8F0]">
               {records.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-[#64748B]">
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-sm text-[#64748B]"
+                  >
                     Không có dữ liệu điểm danh trong phạm vi của bạn.
                   </td>
                 </tr>
@@ -435,7 +463,9 @@ export function AttendancePage() {
                     <td className="px-4 py-3 font-mono text-xs text-[#64748B]">
                       {r.doanSinhCode}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#1E293B]">{r.doanSinhName}</td>
+                    <td className="px-4 py-3 font-semibold text-[#1E293B]">
+                      {r.doanSinhName}
+                    </td>
                     <td className="px-4 py-3 text-[#64748B]">
                       {r.branchName} · {r.teamName}
                     </td>
@@ -443,7 +473,9 @@ export function AttendancePage() {
                       {canManage ? (
                         <select
                           value={r.status}
-                          onChange={(e) => updateRow(r.doanSinhId, { status: e.target.value })}
+                          onChange={(e) =>
+                            updateRow(r.doanSinhId, { status: e.target.value })
+                          }
                           className="px-2.5 py-1.5 text-xs border border-[#E2E8F0] rounded-lg bg-white"
                         >
                           {STATUS_OPTIONS.map((opt) => (
@@ -461,12 +493,16 @@ export function AttendancePage() {
                         <input
                           type="text"
                           value={r.reason || ""}
-                          onChange={(e) => updateRow(r.doanSinhId, { reason: e.target.value })}
+                          onChange={(e) =>
+                            updateRow(r.doanSinhId, { reason: e.target.value })
+                          }
                           placeholder="Lý do vắng/trễ..."
                           className="w-full px-2.5 py-1.5 text-xs border border-[#E2E8F0] rounded-lg"
                         />
                       ) : (
-                        <span className="text-xs text-[#64748B]">{r.reason || "—"}</span>
+                        <span className="text-xs text-[#64748B]">
+                          {r.reason || "—"}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -511,7 +547,12 @@ export function AttendancePage() {
           {qrData && (
             <div className="flex flex-col items-center text-center gap-3 py-2">
               <div className="p-4 bg-white border border-[#E2E8F0] rounded-xl shadow-xs">
-                <QRCodeSVG value={qrCheckInUrl} size={220} level="M" includeMargin />
+                <QRCodeSVG
+                  value={qrCheckInUrl}
+                  size={220}
+                  level="M"
+                  includeMargin
+                />
               </div>
 
               <div>
@@ -525,7 +566,9 @@ export function AttendancePage() {
                       Hết hạn sau: {formatCountdown(secondsLeft)}
                     </span>
                   ) : (
-                    <span className="text-red-600">Mã QR đã hết hạn — hãy tạo mã mới</span>
+                    <span className="text-red-600">
+                      Mã QR đã hết hạn — hãy tạo mã mới
+                    </span>
                   )}
                 </div>
               </div>
@@ -554,7 +597,9 @@ export function AttendancePage() {
                   disabled={qrGenerating}
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#2F6B4F] hover:bg-[#1E4634] text-white rounded-lg cursor-pointer"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${qrGenerating ? "animate-spin" : ""}`} />
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${qrGenerating ? "animate-spin" : ""}`}
+                  />
                   Tạo mã mới
                 </button>
               </div>

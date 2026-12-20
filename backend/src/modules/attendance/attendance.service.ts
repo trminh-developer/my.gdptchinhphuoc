@@ -1,10 +1,24 @@
-import { ActivityScope, AttendanceStatus, DoanSinhStatus, UserRole } from "@prisma/client";
+import { ActivityScope, ActivityStatus, AttendanceStatus, DoanSinhStatus, UserRole } from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import { AuthUser, assertBranchAccess, isUnitLevel, requireRoles } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
 import { JWT_SECRET } from "@/config/constants";
+import { syncActivityStatuses } from "@/modules/activities/activities.service";
+
+const ATTENDANCE_LATE_GRACE_MS = 10 * 60 * 1000;
+
+export function resolveQrAttendanceStatus(
+  activityStartTime: Date | string,
+  now: Date = new Date(),
+): AttendanceStatus {
+  const startMs = new Date(activityStartTime).getTime();
+  if (Number.isNaN(startMs)) return AttendanceStatus.PRESENT;
+  return now.getTime() > startMs + ATTENDANCE_LATE_GRACE_MS
+    ? AttendanceStatus.LATE
+    : AttendanceStatus.PRESENT;
+}
 
 const ATTENDANCE_MANAGER_ROLES: UserRole[] = [
   UserRole.ADMIN,
@@ -19,6 +33,8 @@ export async function getAttendanceByActivity(
   activityId: string,
   branchId?: string,
 ) {
+  await syncActivityStatuses();
+
   const activity = await prisma.activity.findUnique({
     where: { id: activityId },
     include: {
@@ -66,6 +82,48 @@ export async function getAttendanceByActivity(
   });
   const recordMap = new Map(existingRecords.map((r) => [r.doanSinhId, r]));
 
+  const isCompleted = activity.status === ActivityStatus.COMPLETED;
+  if (isCompleted) {
+    const missingDsIds = doanSinhs
+      .filter((ds) => !recordMap.has(ds.id))
+      .map((ds) => ds.id);
+    const unmarkedIds = doanSinhs
+      .map((ds) => recordMap.get(ds.id))
+      .filter((rec): rec is NonNullable<typeof rec> => Boolean(rec && rec.status === AttendanceStatus.UNMARKED))
+      .map((rec) => rec.id);
+
+    if (missingDsIds.length > 0 || unmarkedIds.length > 0) {
+      await prisma.$transaction(async (tx) => {
+        if (missingDsIds.length > 0) {
+          await tx.attendance.createMany({
+            data: missingDsIds.map((doanSinhId) => ({
+              activityId,
+              doanSinhId,
+              status: AttendanceStatus.UNEXCUSED_ABSENT,
+              reason: "Không điểm danh",
+            })),
+            skipDuplicates: true,
+          });
+        }
+        if (unmarkedIds.length > 0) {
+          await tx.attendance.updateMany({
+            where: { id: { in: unmarkedIds } },
+            data: {
+              status: AttendanceStatus.UNEXCUSED_ABSENT,
+              reason: "Không điểm danh",
+            },
+          });
+        }
+      });
+
+      const refreshed = await prisma.attendance.findMany({ where: { activityId } });
+      recordMap.clear();
+      for (const r of refreshed) {
+        recordMap.set(r.doanSinhId, r);
+      }
+    }
+  }
+
   const rows = doanSinhs.map((ds) => {
     const rec = recordMap.get(ds.id);
     return {
@@ -79,8 +137,8 @@ export async function getAttendanceByActivity(
       branchName: ds.currentBranch.name,
       teamId: ds.currentTeamId,
       teamName: ds.currentTeam?.name ?? "—",
-      status: rec?.status ?? AttendanceStatus.UNMARKED,
-      reason: rec?.reason ?? "",
+      status: rec?.status ?? (isCompleted ? AttendanceStatus.UNEXCUSED_ABSENT : AttendanceStatus.UNMARKED),
+      reason: rec?.reason ?? (isCompleted ? "Không điểm danh" : ""),
     };
   });
 
@@ -274,11 +332,17 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
 
   const activity = await prisma.activity.findUnique({
     where: { id: payload.activityId },
-    select: { id: true, code: true, title: true },
+    select: { id: true, code: true, title: true, startTime: true },
   });
   if (!activity) {
     throw new ApiError(404, "Hoạt động của mã QR không tồn tại.", "NOT_FOUND");
   }
+
+  const checkInStatus = resolveQrAttendanceStatus(activity.startTime);
+  const checkInReason =
+    checkInStatus === AttendanceStatus.LATE
+      ? "Điểm danh qua mã QR (trễ > 10 phút)"
+      : "Điểm danh qua mã QR";
 
   await prisma.$transaction(async (tx) => {
     const existing = await tx.attendance.findUnique({
@@ -291,12 +355,12 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
     });
 
     if (existing) {
-      if (existing.status !== AttendanceStatus.PRESENT) {
+      if (existing.status !== checkInStatus) {
         await tx.attendance.update({
           where: { id: existing.id },
           data: {
-            status: AttendanceStatus.PRESENT,
-            reason: "Điểm danh qua mã QR",
+            status: checkInStatus,
+            reason: checkInReason,
             markedById: actor.id,
           },
         });
@@ -304,8 +368,8 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
           data: {
             attendanceId: existing.id,
             oldStatus: existing.status,
-            newStatus: AttendanceStatus.PRESENT,
-            reason: "Điểm danh qua mã QR",
+            newStatus: checkInStatus,
+            reason: checkInReason,
             changedById: actor.id,
           },
         });
@@ -315,8 +379,8 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
         data: {
           activityId: activity.id,
           doanSinhId: doanSinh.id,
-          status: AttendanceStatus.PRESENT,
-          reason: "Điểm danh qua mã QR",
+          status: checkInStatus,
+          reason: checkInReason,
           markedById: actor.id,
         },
       });
@@ -324,8 +388,8 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
         data: {
           attendanceId: created.id,
           oldStatus: null,
-          newStatus: AttendanceStatus.PRESENT,
-          reason: "Điểm danh qua mã QR",
+          newStatus: checkInStatus,
+          reason: checkInReason,
           changedById: actor.id,
         },
       });
@@ -337,7 +401,7 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
     action: "QR_CHECKIN",
     entityType: "Activity",
     entityId: activity.id,
-    details: { doanSinhId: doanSinh.id, doanSinhCode: doanSinh.code },
+    details: { doanSinhId: doanSinh.id, doanSinhCode: doanSinh.code, status: checkInStatus },
   });
 
   return {
@@ -346,6 +410,6 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
     activityTitle: activity.title,
     doanSinhId: doanSinh.id,
     doanSinhName: doanSinh.person.fullName,
-    status: AttendanceStatus.PRESENT,
+    status: checkInStatus,
   };
 }
