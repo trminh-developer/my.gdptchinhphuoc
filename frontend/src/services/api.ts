@@ -60,13 +60,32 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new Error(
+      'Không thể kết nối tới máy chủ API. Kiểm tra backend (localhost:3001) hoặc kết nối mạng.',
+    );
+  }
 
-  const json = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let json: {
+    success?: boolean;
+    data?: T;
+    error?: { code?: string; message?: string; hint?: string };
+  } = {};
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = {};
+    }
+  }
 
   if (res.status === 401) {
     clearAuthSession();
@@ -77,7 +96,17 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (!res.ok || json.success === false) {
-    throw new Error(json?.error?.message || `Lỗi API (${res.status})`);
+    const msg = json?.error?.message;
+    const hint = json?.error?.hint;
+    if (msg) {
+      throw new Error(hint ? `${msg} (${hint})` : msg);
+    }
+    if (res.status >= 500) {
+      throw new Error(
+        `Lỗi máy chủ/proxy (${res.status}). Kiểm tra backend (localhost:3001) và trạng thái DB (npm run db:status).`,
+      );
+    }
+    throw new Error(`Lỗi API (${res.status})`);
   }
 
   return json.data as T;
@@ -236,7 +265,18 @@ export const api = {
   resetUserPassword: (id: string) =>
     apiFetch<{ reset: boolean; message: string }>(`/api/v1/users/${id}/reset-password`, { method: 'POST' }),
 
-  getAuditLogs: (limit = 50) => apiFetch<any[]>(`/api/v1/audit-logs?limit=${limit}`),
+  getAuditLogs: (
+    params: number | { limit?: number; date?: string; from?: string; to?: string; action?: string } = 50,
+  ) => {
+    const opts = typeof params === 'number' ? { limit: params } : params;
+    const qs = new URLSearchParams();
+    if (opts.limit) qs.set('limit', String(opts.limit));
+    if (opts.date) qs.set('date', opts.date);
+    if (opts.from) qs.set('from', opts.from);
+    if (opts.to) qs.set('to', opts.to);
+    if (opts.action) qs.set('action', opts.action);
+    return apiFetch<any[]>(`/api/v1/audit-logs?${qs.toString()}`);
+  },
   getReports: () => apiFetch<any>('/api/v1/reports'),
 
   getNotifications: (limit = 20, unreadOnly = false) => {

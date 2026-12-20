@@ -27,52 +27,53 @@ export async function getAuthUser(req: NextRequest): Promise<AuthUser> {
     throw new ApiError(401, "Vui lòng đăng nhập để tiếp tục.", "UNAUTHORIZED");
   }
 
+  let userId: string | undefined;
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    const userId = payload.sub;
-    if (!userId) {
-      throw new ApiError(401, "Token không hợp lệ.", "UNAUTHORIZED");
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        username: true,
-        fullName: true,
-        role: true,
-        branchId: true,
-        teamId: true,
-        personId: true,
-        isActive: true,
-      },
-    });
-
-    if (!user || !user.isActive) {
-      throw new ApiError(
-        401,
-        "Tài khoản không tồn tại hoặc đã bị khóa.",
-        "UNAUTHORIZED",
-      );
-    }
-
-    return {
-      id: user.id,
-      username: user.username,
-      fullName: user.fullName,
-      role: user.role,
-      branchId: user.branchId,
-      teamId: user.teamId,
-      personId: user.personId,
-    };
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
+    userId = typeof payload.sub === "string" ? payload.sub : undefined;
+  } catch {
     throw new ApiError(
       401,
       "Phiên đăng nhập đã hết hạn hoặc không hợp lệ.",
       "UNAUTHORIZED",
     );
   }
+
+  if (!userId) {
+    throw new ApiError(401, "Token không hợp lệ.", "UNAUTHORIZED");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      username: true,
+      fullName: true,
+      role: true,
+      branchId: true,
+      teamId: true,
+      personId: true,
+      isActive: true,
+    },
+  });
+
+  if (!user || !user.isActive) {
+    throw new ApiError(
+      401,
+      "Tài khoản không tồn tại hoặc đã bị khóa.",
+      "UNAUTHORIZED",
+    );
+  }
+
+  return {
+    id: user.id,
+    username: user.username,
+    fullName: user.fullName,
+    role: user.role,
+    branchId: user.branchId,
+    teamId: user.teamId,
+    personId: user.personId,
+  };
 }
 
 export function requireRoles(user: AuthUser, allowedRoles: UserRole[]) {

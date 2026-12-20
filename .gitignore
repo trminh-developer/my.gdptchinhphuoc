@@ -16,3 +16,6 @@ backend/.next/
 frontend/dist/
 *.tsbuildinfo
 .vercel
+
+.vercel
+.env*

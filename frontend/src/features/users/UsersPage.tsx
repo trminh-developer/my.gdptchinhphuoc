@@ -50,7 +50,9 @@ export function UsersPage() {
     setTeams(t);
     setHuynhTruongs(hts);
     setDoanSinhs(dss);
-    setSelectedIds((prev) => prev.filter((id) => u.some((x: any) => x.id === id)));
+    setSelectedIds((prev) =>
+      prev.filter((id) => u.some((x: any) => x.id === id)),
+    );
   };
 
   useEffect(() => {
@@ -134,7 +136,11 @@ export function UsersPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Bạn có chắc muốn xóa ${selectedIds.length} tài khoản đã chọn?`)) {
+    if (
+      !window.confirm(
+        `Bạn có chắc muốn xóa ${selectedIds.length} tài khoản đã chọn?`,
+      )
+    ) {
       return;
     }
     let failed = 0;
@@ -232,79 +238,82 @@ export function UsersPage() {
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {users.map((u) => {
-                const canDelete = isAdmin && u.id !== currentUser?.id && u.role !== "ADMIN";
+                const canDelete =
+                  isAdmin && u.id !== currentUser?.id && u.role !== "ADMIN";
                 return (
-                <tr key={u.id} className="hover:bg-[#F7F9FC]">
-                  {isAdmin && (
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        disabled={!canDelete}
-                        checked={selectedIds.includes(u.id)}
-                        onChange={() => toggleSelect(u.id)}
-                        className="rounded border-[#E2E8F0] cursor-pointer disabled:opacity-30"
-                      />
-                    </td>
-                  )}
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-[#2F6B4F]">
-                    {u.username}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-[#1E293B]">
-                    {u.fullName}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F6B4F]">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#C6A15B]" />
-                      {ROLE_LABEL[u.role] || u.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-[#64748B]">
-                    {u.branch?.name ? `Ngành ${u.branch.name}` : "Toàn đơn vị"}
-                    {u.team?.name ? ` · ${u.team.name}` : ""}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant={u.isActive ? "success" : "danger"}>
-                      {u.isActive ? "Hoạt động" : "Đã khóa"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {isAdmin &&
-                    u.id !== currentUser?.id &&
-                    u.role !== "ADMIN" ? (
-                      <div className="inline-flex items-center gap-3">
-                        <button
-                          onClick={() => handleResetPassword(u)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline cursor-pointer"
-                          title="Đặt lại mật khẩu mặc định 123456"
-                        >
-                          <KeyRound className="w-3.5 h-3.5" />
-                          Reset MK
-                        </button>
-                        <button
-                          onClick={() => toggleActive(u)}
-                          className="text-xs font-medium text-[#2F6B4F] hover:underline cursor-pointer"
-                        >
-                          {u.isActive ? "Khóa" : "Mở khóa"}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(u)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Xóa
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-[#94A3B8]">
-                        {u.id === currentUser?.id
-                          ? "Tài khoản hiện tại"
-                          : u.role === "ADMIN"
-                            ? "Quản trị viên"
-                            : "Chỉ xem"}
-                      </span>
+                  <tr key={u.id} className="hover:bg-[#F7F9FC]">
+                    {isAdmin && (
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          disabled={!canDelete}
+                          checked={selectedIds.includes(u.id)}
+                          onChange={() => toggleSelect(u.id)}
+                          className="rounded border-[#E2E8F0] cursor-pointer disabled:opacity-30"
+                        />
+                      </td>
                     )}
-                  </td>
-                </tr>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#2F6B4F]">
+                      {u.username}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[#1E293B]">
+                      {u.fullName}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F6B4F]">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#C6A15B]" />
+                        {ROLE_LABEL[u.role] || u.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-[#64748B]">
+                      {u.branch?.name
+                        ? `Ngành ${u.branch.name}`
+                        : "Toàn đơn vị"}
+                      {u.team?.name ? ` · ${u.team.name}` : ""}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant={u.isActive ? "success" : "danger"}>
+                        {u.isActive ? "Hoạt động" : "Đã khóa"}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {isAdmin &&
+                      u.id !== currentUser?.id &&
+                      u.role !== "ADMIN" ? (
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            onClick={() => handleResetPassword(u)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline cursor-pointer"
+                            title="Đặt lại mật khẩu mặc định 123456"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            Reset MK
+                          </button>
+                          <button
+                            onClick={() => toggleActive(u)}
+                            className="text-xs font-medium text-[#2F6B4F] hover:underline cursor-pointer"
+                          >
+                            {u.isActive ? "Khóa" : "Mở khóa"}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(u)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Xóa
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-[#94A3B8]">
+                          {u.id === currentUser?.id
+                            ? "Tài khoản Admin🚫"
+                            : u.role === "ADMIN"
+                              ? "Quản trị viên"
+                              : "Chỉ xem"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>

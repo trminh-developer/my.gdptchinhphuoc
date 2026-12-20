@@ -1,0 +1,365 @@
+// Local MySQL (XAMPP) schema for backup/access only.
+// Production (Vercel/Supabase) & default dev use prisma/schema.prisma (PostgreSQL).
+// Separate generator output prevents overwriting the PostgreSQL Prisma Client.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/mysql-client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("MYSQL_DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum UserRole {
+  ADMIN
+  GIA_TRUONG
+  BAN_THUONG_VU
+  DOAN_TRUONG
+  DOAN_PHO
+  PHU_TRACH_DOI
+  DOAN_SINH
+}
+
+enum HuynhTruongStatus {
+  ACTIVE
+  PAUSED
+  INACTIVE
+}
+
+enum DoanSinhStatus {
+  ACTIVE
+  PAUSED
+  TRANSFERRED
+  LEFT
+}
+
+enum PositionScope {
+  UNIT
+  BRANCH
+  TEAM
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  ENDED
+}
+
+enum TransferType {
+  INITIAL
+  TEAM_TRANSFER
+  BRANCH_TRANSFER
+  STATUS_CHANGE
+}
+
+enum ActivityScope {
+  UNIT
+  BRANCH
+  TEAM
+}
+
+enum ActivityStatus {
+  PLANNED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  EXCUSED_ABSENT
+  UNEXCUSED_ABSENT
+  LATE
+  UNMARKED
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  address     String?
+  foundedYear Int?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  branches   Branch[]
+  activities Activity[]
+  positions  PositionAssignment[]
+}
+
+model Branch {
+  id               String   @id @default(cuid())
+  organizationId   String
+  code             String   @unique
+  name             String
+  genderGroup      String?  // e.g. MALE, FEMALE
+  teamLeaderTitle  String   // Chúng trưởng, Đội trưởng, Đầu đàn
+  teamDeputyTitle  String   // Chúng phó, Đội phó, Tứ đàn
+  displayOrder     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization        Organization         @relation(fields: [organizationId], references: [id])
+  teams               Team[]
+  huynhTruongs        HuynhTruong[]
+  currentDoanSinhs    DoanSinh[]           @relation("CurrentBranch")
+  membershipHistories MembershipHistory[]
+  positionAssignments PositionAssignment[]
+  activities          Activity[]
+  users               User[]
+  allowedPositions    Position[]           @relation("BranchSpecificPosition")
+}
+
+model Team {
+  id           String   @id @default(cuid())
+  branchId     String
+  code         String   @unique
+  name         String
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch              Branch               @relation(fields: [branchId], references: [id])
+  currentDoanSinhs    DoanSinh[]           @relation("CurrentTeam")
+  membershipHistories MembershipHistory[]
+  positionAssignments PositionAssignment[]
+  activities          Activity[]
+  users               User[]
+}
+
+model Person {
+  id          String    @id @default(cuid())
+  fullName    String
+  phapDanh    String?
+  dateOfBirth DateTime?
+  gender      Gender    @default(OTHER)
+  phone       String?
+  email       String?
+  address     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  huynhTruong         HuynhTruong?
+  doanSinh            DoanSinh?
+  user                User?
+  positionAssignments PositionAssignment[]
+  picActivities       Activity[]           @relation("ActivityPIC")
+}
+
+model HuynhTruong {
+  id        String            @id @default(cuid())
+  code      String            @unique
+  personId  String            @unique
+  branchId  String?
+  status    HuynhTruongStatus @default(ACTIVE)
+  joinDate  DateTime?
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  person Person  @relation(fields: [personId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id])
+}
+
+model DoanSinh {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  personId        String         @unique
+  joinDate        DateTime       @default(now())
+  currentBranchId String
+  currentTeamId   String?
+  status          DoanSinhStatus @default(ACTIVE)
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  person              Person              @relation(fields: [personId], references: [id])
+  currentBranch       Branch              @relation("CurrentBranch", fields: [currentBranchId], references: [id])
+  currentTeam         Team?               @relation("CurrentTeam", fields: [currentTeamId], references: [id])
+  membershipHistories MembershipHistory[]
+  attendances         Attendance[]
+}
+
+model Position {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  name        String
+  scopeType   PositionScope
+  isExclusive Boolean       @default(false) // true for Đoàn trưởng, Gia Trưởng, Liên Đoàn Trưởng, and Team Leader/Deputy
+  isPrimary   Boolean       @default(true)  // true for primary leader, false for deputy
+  branchId    String?       // if set, position is restricted to this branch (BR05)
+  targetType  String        @default("HUYNH_TRUONG") // HUYNH_TRUONG | DOAN_SINH | ANY
+  description String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  branch      Branch?              @relation("BranchSpecificPosition", fields: [branchId], references: [id])
+  assignments PositionAssignment[]
+}
+
+model PositionAssignment {
+  id             String           @id @default(cuid())
+  personId       String
+  positionId     String
+  scopeType      PositionScope
+  organizationId String?
+  branchId       String?
+  teamId         String?
+  startDate      DateTime
+  endDate        DateTime?
+  status         AssignmentStatus @default(ACTIVE)
+  note           String?
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  person       Person        @relation(fields: [personId], references: [id])
+  position     Position      @relation(fields: [positionId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  team         Team?         @relation(fields: [teamId], references: [id])
+
+  @@index([positionId, branchId, teamId, status])
+  @@index([personId, status])
+}
+
+model MembershipHistory {
+  id           String       @id @default(cuid())
+  doanSinhId   String
+  branchId     String
+  teamId       String?
+  startDate    DateTime
+  endDate      DateTime?
+  transferType TransferType
+  reason       String?
+  isCurrent    Boolean      @default(true)
+  createdById  String?
+  createdAt    DateTime     @default(now())
+
+  doanSinh DoanSinh @relation(fields: [doanSinhId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  team     Team?    @relation(fields: [teamId], references: [id])
+
+  @@index([doanSinhId, isCurrent])
+}
+
+model Activity {
+  id             String         @id @default(cuid())
+  code           String         @unique
+  title          String
+  description    String?
+  scopeType      ActivityScope
+  organizationId String?
+  branchId       String?
+  teamId         String?
+  startTime      DateTime
+  endTime        DateTime?
+  location       String?
+  picPersonId    String?
+  status         ActivityStatus @default(PLANNED)
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  team         Team?         @relation(fields: [teamId], references: [id])
+  picPerson    Person?       @relation("ActivityPIC", fields: [picPersonId], references: [id])
+  attendances  Attendance[]
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  activityId String
+  doanSinhId String
+  status     AttendanceStatus @default(UNMARKED)
+  reason     String?
+  markedById String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  activity  Activity            @relation(fields: [activityId], references: [id])
+  doanSinh  DoanSinh            @relation(fields: [doanSinhId], references: [id])
+  histories AttendanceHistory[]
+
+  @@unique([activityId, doanSinhId])
+}
+
+model AttendanceHistory {
+  id           String            @id @default(cuid())
+  attendanceId String
+  oldStatus    AttendanceStatus?
+  newStatus    AttendanceStatus
+  reason       String?
+  changedById  String?
+  changedAt    DateTime          @default(now())
+
+  attendance Attendance @relation(fields: [attendanceId], references: [id])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole
+  branchId     String?
+  teamId       String?
+  personId     String?  @unique
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  team          Team?          @relation(fields: [teamId], references: [id])
+  person        Person?        @relation(fields: [personId], references: [id])
+  auditLogs     AuditLog[]
+  notifications Notification[]
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String
+  details    String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+enum NotificationType {
+  ACTIVITY_CREATED
+  ACTIVITY_UPDATED
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(ACTIVITY_CREATED)
+  title     String
+  message   String
+  link      String?
+  entityId  String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([entityId])
+}

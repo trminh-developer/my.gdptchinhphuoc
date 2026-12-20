@@ -1,19 +1,112 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Calendar, RefreshCw, AlertCircle } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { api } from "../../services/api";
 
 export function AuditLogPage() {
+  const [fromDate, setFromDate] = useState<string>("");
+  const [toDate, setToDate] = useState<string>("");
   const [logs, setLogs] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.getAuditLogs(100).then(setLogs).catch(console.error);
+  const fetchLogs = useCallback(async (from: string, to: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.getAuditLogs({
+        limit: 200,
+        from: from || undefined,
+        to: to || undefined,
+      });
+      setLogs(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Không thể tải nhật ký hệ thống.",
+      );
+      setLogs([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchLogs(fromDate, toDate);
+  }, [fetchLogs, fromDate, toDate]);
+
   return (
-    <div>
+    <div className="space-y-4">
       <PageHeader title="Nhật ký hệ thống" />
+
+      <Card className="p-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label
+                htmlFor="audit-from-date"
+                className="block text-xs font-semibold text-[#475569] mb-1"
+              >
+                Từ ngày
+              </label>
+              <div className="relative">
+                <Calendar className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="audit-from-date"
+                  type="date"
+                  value={fromDate}
+                  max={toDate || undefined}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="pl-8 pr-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-lg bg-white text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/25 focus:border-[#2F6B4F]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="audit-to-date"
+                className="block text-xs font-semibold text-[#475569] mb-1"
+              >
+                Đến ngày
+              </label>
+              <div className="relative">
+                <Calendar className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="audit-to-date"
+                  type="date"
+                  value={toDate}
+                  min={fromDate || undefined}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="pl-8 pr-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-lg bg-white text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/25 focus:border-[#2F6B4F]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between lg:justify-end gap-3">
+            <span className="text-xs text-[#64748B]">
+              Hiển thị <strong className="text-[#1E293B]">{logs.length}</strong> bản ghi
+            </span>
+            <button
+              type="button"
+              onClick={() => fetchLogs(fromDate, toDate)}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2F6B4F] text-white hover:bg-[#1E4634] disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              Làm mới
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      {error && (
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <Card>
         <div className="overflow-x-auto">
@@ -28,25 +121,39 @@ export function AuditLogPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-[#F7F9FC]">
-                  <td className="px-4 py-3 text-xs text-[#64748B] whitespace-nowrap">
-                    {new Date(log.createdAt).toLocaleString("vi-VN")}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-[#1E293B]">
-                    {log.user?.fullName || "Hệ thống"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant="info">{log.action}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-mono text-[#2F6B4F]">
-                    {log.entityType} ({log.entityId.slice(0, 8)}...)
-                  </td>
-                  <td className="px-4 py-3 text-xs text-[#64748B]">
-                    {log.details || "—"}
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#64748B]">
+                    Đang tải nhật ký...
                   </td>
                 </tr>
-              ))}
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#64748B]">
+                    Không có nhật ký nào trong khoảng thời gian đã chọn.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((log) => (
+                  <tr key={log.id} className="hover:bg-[#F7F9FC]">
+                    <td className="px-4 py-3 text-xs text-[#64748B] whitespace-nowrap">
+                      {new Date(log.createdAt).toLocaleString("vi-VN")}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-[#1E293B]">
+                      {log.user?.fullName || "Hệ thống"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="info">{log.action}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-mono text-[#2F6B4F]">
+                      {log.entityType} ({log.entityId.slice(0, 8)}...)
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[#64748B]">
+                      {log.details || "—"}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
