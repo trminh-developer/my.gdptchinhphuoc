@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { UserRole } from "@prisma/client";
+import { NotificationType, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import { AuthUser } from "@/common/guards/auth-guard";
@@ -12,6 +12,7 @@ export async function listUsers() {
       id: true,
       username: true,
       fullName: true,
+      avatarUrl: true,
       role: true,
       branchId: true,
       teamId: true,
@@ -61,6 +62,7 @@ export async function createUser(
       id: true,
       username: true,
       fullName: true,
+      avatarUrl: true,
       role: true,
       branchId: true,
       teamId: true,
@@ -138,6 +140,7 @@ export async function updateUser(
       id: true,
       username: true,
       fullName: true,
+      avatarUrl: true,
       role: true,
       branchId: true,
       teamId: true,
@@ -218,4 +221,71 @@ export async function resetUserPassword(id: string, actor: AuthUser) {
   });
 
   return { reset: true, message: "Đã đặt lại mật khẩu về mặc định 123456." };
+}
+
+export async function removeUserAvatar(
+  id: string,
+  reason: string,
+  actor: AuthUser,
+) {
+  const existing = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      username: true,
+      fullName: true,
+      role: true,
+      avatarUrl: true,
+    },
+  });
+
+  if (!existing) {
+    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
+  }
+
+  if (existing.role === UserRole.ADMIN && existing.id !== actor.id) {
+    throw new ApiError(
+      403,
+      "Không thể xóa ảnh đại diện của Quản trị viên khác.",
+      "FORBIDDEN",
+    );
+  }
+
+  if (!existing.avatarUrl) {
+    throw new ApiError(400, "Tài khoản này chưa có ảnh đại diện.", "NO_AVATAR");
+  }
+
+  const trimmedReason = reason.trim();
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id },
+      data: { avatarUrl: null },
+    });
+
+    await tx.notification.create({
+      data: {
+        userId: id,
+        type: NotificationType.SYSTEM,
+        title: "Ảnh đại diện đã bị xóa",
+        message: `Ảnh đại diện của bạn đã bị quản trị viên xóa. Lý do: ${trimmedReason}`,
+        link: "/profile",
+      },
+    });
+  });
+
+  await recordAuditLog({
+    userId: actor.id,
+    action: "REMOVE_USER_AVATAR",
+    entityType: "User",
+    entityId: id,
+    details: { username: existing.username, reason: trimmedReason },
+  });
+
+  return {
+    id: existing.id,
+    username: existing.username,
+    fullName: existing.fullName,
+    avatarUrl: null,
+  };
 }

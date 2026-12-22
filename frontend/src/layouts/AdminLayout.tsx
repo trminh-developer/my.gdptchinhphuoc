@@ -97,7 +97,13 @@ export function AdminLayout() {
     });
   };
   const location = useLocation();
-  const user = getStoredUser();
+  const [user, setUser] = useState(() => getStoredUser());
+
+  useEffect(() => {
+    const syncUser = () => setUser(getStoredUser());
+    window.addEventListener("gdpt-user-updated", syncUser);
+    return () => window.removeEventListener("gdpt-user-updated", syncUser);
+  }, []);
 
   useEffect(() => {
     if (!getStoredToken()) {
@@ -467,9 +473,17 @@ export function AdminLayout() {
                   />
                 }
               >
-                <div className="w-8 h-8 rounded-full bg-[#2F6B4F] text-white text-xs font-semibold flex items-center justify-center">
-                  {initials}
-                </div>
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName || "Avatar"}
+                    className="w-8 h-8 rounded-full object-cover border border-[#E2E8F0]"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[#2F6B4F] text-white text-xs font-semibold flex items-center justify-center">
+                    {initials}
+                  </div>
+                )}
                 <div className="hidden md:block text-left">
                   <p className="text-xs font-semibold text-[#1E293B]">
                     {user?.fullName || "Quản trị viên"}

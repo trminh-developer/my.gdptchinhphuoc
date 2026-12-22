@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Award,
+  Camera,
   KeyRound,
   Mail,
   MapPin,
   Phone,
   Save,
   Shield,
+  Trash2,
   User,
 } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -19,6 +21,7 @@ interface ProfileResponse {
   id: string;
   username: string;
   fullName: string;
+  avatarUrl?: string | null;
   role: string;
   branchId: string | null;
   teamId: string | null;
@@ -62,6 +65,12 @@ export function ProfilePage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [profileMsg, setProfileMsg] = useState<{
     type: "success" | "error";
     text: string;
@@ -97,7 +106,7 @@ export function ProfilePage() {
       .then((data: ProfileResponse) => {
         if (!active) return;
         applyProfileState(data);
-        updateStoredUser({ fullName: data.fullName });
+        updateStoredUser({ fullName: data.fullName, avatarUrl: data.avatarUrl ?? null });
       })
       .catch((err) => {
         if (!active) return;
@@ -112,6 +121,104 @@ export function ProfilePage() {
       active = false;
     };
   }, []);
+
+  const resizeImageToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Tệp không phải là ảnh hợp lệ."));
+        img.onload = () => {
+          const targetSize = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Trình duyệt không hỗ trợ xử lý ảnh."));
+            return;
+          }
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleAvatarFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setAvatarMsg(null);
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(file.type)) {
+      setAvatarMsg({
+        type: "error",
+        text: "Chỉ hỗ trợ định dạng PNG, JPG, WEBP hoặc GIF.",
+      });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarMsg({
+        type: "error",
+        text: "Kích thước ảnh tối đa 5 MB.",
+      });
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      const updated: ProfileResponse = await api.updateProfile({
+        avatarUrl: dataUrl,
+      });
+      applyProfileState(updated);
+      updateStoredUser({ avatarUrl: updated.avatarUrl ?? null });
+      setAvatarMsg({
+        type: "success",
+        text: "Cập nhật ảnh đại diện thành công.",
+      });
+    } catch (err) {
+      setAvatarMsg({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Không thể tải lên ảnh đại diện.",
+      });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarMsg(null);
+    setUploadingAvatar(true);
+    try {
+      const updated: ProfileResponse = await api.updateProfile({
+        avatarUrl: null,
+      });
+      applyProfileState(updated);
+      updateStoredUser({ avatarUrl: null });
+      setAvatarMsg({
+        type: "success",
+        text: "Đã xóa ảnh đại diện.",
+      });
+    } catch (err) {
+      setAvatarMsg({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Không thể xóa ảnh đại diện.",
+      });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,9 +353,68 @@ export function ProfilePage() {
         <div className="lg:col-span-5 space-y-6">
           <Card>
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full bg-[#2F6B4F] text-white text-2xl font-bold flex items-center justify-center mb-3 shadow-xs">
-                {initials}
+              <div className="relative mb-3">
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.fullName}
+                    className="w-24 h-24 rounded-full object-cover border-2 border-[#E2E8F0] shadow-xs"
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-full bg-[#2F6B4F] text-white text-2xl font-bold flex items-center justify-center shadow-xs">
+                    {initials}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  title="Tải lên ảnh đại diện"
+                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-white border border-[#E2E8F0] text-[#1E293B] shadow-sm flex items-center justify-center hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleAvatarFileChange}
+                  className="hidden"
+                />
               </div>
+              <div className="flex items-center gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="text-xs font-medium text-[#2F6B4F] hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  {uploadingAvatar ? "Đang tải..." : "Đổi ảnh đại diện"}
+                </button>
+                {profile.avatarUrl && (
+                  <>
+                    <span className="text-xs text-[#CBD5E1]">•</span>
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      disabled={uploadingAvatar}
+                      className="text-xs font-medium text-red-600 hover:underline disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Xóa ảnh
+                    </button>
+                  </>
+                )}
+              </div>
+              {avatarMsg && (
+                <p
+                  className={`text-xs mb-2 ${
+                    avatarMsg.type === "success" ? "text-[#2F6B4F]" : "text-red-600"
+                  }`}
+                >
+                  {avatarMsg.text}
+                </p>
+              )}
               <h2 className="text-lg font-bold text-[#1E293B]">
                 {profile.fullName}
               </h2>

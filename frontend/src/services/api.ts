@@ -8,6 +8,7 @@ export interface AuthUserInfo {
   id: string;
   username: string;
   fullName: string;
+  avatarUrl?: string | null;
   role: string;
   branchId: string | null;
   teamId: string | null;
@@ -40,6 +41,7 @@ export function updateStoredUser(partial: Partial<AuthUserInfo>) {
   const updated = { ...current, ...partial };
   if (sessionStorage.getItem(TOKEN_KEY)) {
     sessionStorage.setItem(USER_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event('gdpt-user-updated'));
   }
 }
 
@@ -126,6 +128,7 @@ export const api = {
   me: () => apiFetch<any>('/api/v1/auth/me'),
   updateProfile: (data: {
     fullName?: string;
+    avatarUrl?: string | null;
     phapDanh?: string | null;
     dateOfBirth?: string | null;
     gender?: 'MALE' | 'FEMALE' | 'OTHER';
@@ -262,6 +265,11 @@ export const api = {
     apiFetch<any>(`/api/v1/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteUser: (id: string) =>
     apiFetch<any>(`/api/v1/users/${id}`, { method: 'DELETE' }),
+  removeUserAvatar: (id: string, reason: string) =>
+    apiFetch<{ id: string; username: string; fullName: string; avatarUrl: null }>(
+      `/api/v1/users/${id}/avatar`,
+      { method: 'DELETE', body: JSON.stringify({ reason }) },
+    ),
   resetUserPassword: (id: string) =>
     apiFetch<{ reset: boolean; message: string }>(`/api/v1/users/${id}/reset-password`, { method: 'POST' }),
 

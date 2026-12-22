@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { KeyRound, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Eye, KeyRound, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
-import { api, getStoredUser } from "../../services/api";
+import { api, getStoredUser, updateStoredUser } from "../../services/api";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Quản trị viên",
@@ -35,6 +35,10 @@ export function UsersPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [avatarModalUser, setAvatarModalUser] = useState<any | null>(null);
+  const [removeReason, setRemoveReason] = useState("");
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoadError(null);
@@ -174,6 +178,39 @@ export function UsersPage() {
     }
   };
 
+  const openAvatarModal = (user: any) => {
+    setAvatarModalUser(user);
+    setRemoveReason("");
+    setAvatarError(null);
+  };
+
+  const handleRemoveUserAvatar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!avatarModalUser) return;
+    const trimmed = removeReason.trim();
+    if (!trimmed) {
+      setAvatarError("Vui lòng nhập nội dung / lý do xóa ảnh đại diện.");
+      return;
+    }
+    setRemovingAvatar(true);
+    setAvatarError(null);
+    try {
+      await api.removeUserAvatar(avatarModalUser.id, trimmed);
+      if (avatarModalUser.id === currentUser?.id) {
+        updateStoredUser({ avatarUrl: null });
+      }
+      setAvatarModalUser(null);
+      setRemoveReason("");
+      await loadData();
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : "Không thể xóa ảnh đại diện.",
+      );
+    } finally {
+      setRemovingAvatar(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader
@@ -257,7 +294,33 @@ export function UsersPage() {
                       {u.username}
                     </td>
                     <td className="px-4 py-3 font-medium text-[#1E293B]">
-                      {u.fullName}
+                      <div className="flex items-center gap-2.5">
+                        {u.avatarUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => openAvatarModal(u)}
+                            title="Xem ảnh đại diện"
+                            className="shrink-0 rounded-full overflow-hidden border border-[#E2E8F0] hover:ring-2 hover:ring-[#2F6B4F]/40 cursor-pointer"
+                          >
+                            <img
+                              src={u.avatarUrl}
+                              alt={u.fullName}
+                              className="w-7 h-7 object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <span className="w-7 h-7 rounded-full bg-[#E2E8F0] text-[#475569] text-[10px] font-bold flex items-center justify-center shrink-0">
+                            {(u.fullName || "U")
+                              .split(" ")
+                              .filter(Boolean)
+                              .slice(-2)
+                              .map((w: string) => w[0])
+                              .join("")
+                              .toUpperCase()}
+                          </span>
+                        )}
+                        <span>{u.fullName}</span>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F6B4F]">
@@ -281,6 +344,16 @@ export function UsersPage() {
                       u.id !== currentUser?.id &&
                       u.role !== "ADMIN" ? (
                         <div className="inline-flex items-center gap-3">
+                          {u.avatarUrl && (
+                            <button
+                              onClick={() => openAvatarModal(u)}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#2F6B4F] hover:underline cursor-pointer"
+                              title="Xem / xóa ảnh đại diện"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Xem ảnh
+                            </button>
+                          )}
                           <button
                             onClick={() => handleResetPassword(u)}
                             className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline cursor-pointer"
@@ -304,13 +377,25 @@ export function UsersPage() {
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-[#94A3B8]">
-                          {u.id === currentUser?.id
-                            ? "Tài khoản Admin🚫"
-                            : u.role === "ADMIN"
-                              ? "Quản trị viên"
-                              : "Chỉ xem"}
-                        </span>
+                        <div className="inline-flex items-center gap-3">
+                          {u.avatarUrl && (
+                            <button
+                              onClick={() => openAvatarModal(u)}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#2F6B4F] hover:underline cursor-pointer"
+                              title="Xem ảnh đại diện"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Xem ảnh
+                            </button>
+                          )}
+                          <span className="text-xs text-[#94A3B8]">
+                            {u.id === currentUser?.id
+                              ? "Tài khoản Admin🚫"
+                              : u.role === "ADMIN"
+                                ? "Quản trị viên"
+                                : "Chỉ xem"}
+                          </span>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -481,6 +566,80 @@ export function UsersPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(avatarModalUser)}
+        onClose={() => setAvatarModalUser(null)}
+        title="Ảnh đại diện tài khoản"
+      >
+        {avatarModalUser && (
+          <div className="space-y-4">
+            <div className="flex flex-col items-center text-center">
+              {avatarModalUser.avatarUrl ? (
+                <img
+                  src={avatarModalUser.avatarUrl}
+                  alt={avatarModalUser.fullName}
+                  className="w-40 h-40 rounded-full object-cover border-2 border-[#E2E8F0] shadow-xs"
+                />
+              ) : (
+                <div className="w-40 h-40 rounded-full bg-slate-100 text-[#64748B] flex items-center justify-center text-sm">
+                  Chưa có ảnh đại diện
+                </div>
+              )}
+              <p className="mt-3 font-semibold text-[#1E293B]">
+                {avatarModalUser.fullName}
+              </p>
+              <p className="text-xs text-[#64748B]">
+                @{avatarModalUser.username} · {ROLE_LABEL[avatarModalUser.role] || avatarModalUser.role}
+              </p>
+            </div>
+
+            {isAdmin &&
+              avatarModalUser.avatarUrl &&
+              (avatarModalUser.id === currentUser?.id ||
+                avatarModalUser.role !== "ADMIN") && (
+                <form onSubmit={handleRemoveUserAvatar} className="space-y-3 pt-3 border-t border-[#E2E8F0]">
+                  {avatarError && (
+                    <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+                      {avatarError}
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-semibold text-[#475569] mb-1.5">
+                      Nội dung / lý do xóa ảnh (nếu vi phạm) <span className="text-red-500">*</span>
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={removeReason}
+                      onChange={(e) => setRemoveReason(e.target.value)}
+                      placeholder="VD: Ảnh đại diện không phù hợp nội quy đơn vị..."
+                      required
+                      maxLength={500}
+                      className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAvatarModalUser(null)}
+                      className="px-4 py-2 text-sm border border-[#E2E8F0] rounded-lg hover:bg-slate-50 cursor-pointer"
+                    >
+                      Đóng
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={removingAvatar}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg disabled:opacity-60 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      {removingAvatar ? "Đang xóa..." : "Xóa ảnh đại diện"}
+                    </button>
+                  </div>
+                </form>
+              )}
+          </div>
+        )}
       </Modal>
     </div>
   );

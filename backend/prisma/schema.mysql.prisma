@@ -310,6 +310,7 @@ model User {
   username     String   @unique
   passwordHash String
   fullName     String
+  avatarUrl    String?  @db.Text
   role         UserRole
   branchId     String?
   teamId       String?

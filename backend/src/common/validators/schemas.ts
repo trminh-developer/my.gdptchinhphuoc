@@ -45,8 +45,28 @@ export const updateUserSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const removeUserAvatarSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập nội dung / lý do xóa ảnh đại diện")
+    .max(500, "Nội dung xóa tối đa 500 ký tự"),
+});
+
 export const updateProfileSchema = z.object({
   fullName: z.string().min(1, "Họ tên không được để trống").optional(),
+  avatarUrl: z
+    .string()
+    .max(500_000, "Ảnh đại diện vượt quá dung lượng cho phép")
+    .refine(
+      (val) =>
+        val === "" ||
+        /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(val) ||
+        /^https?:\/\/.+/.test(val),
+      "Định dạng ảnh đại diện không hợp lệ",
+    )
+    .nullable()
+    .optional(),
   phapDanh: z.string().nullable().optional(),
   dateOfBirth: z.string().nullable().optional(),
   gender: z.nativeEnum(Gender).optional(),

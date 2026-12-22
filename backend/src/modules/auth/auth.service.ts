@@ -103,6 +103,7 @@ export async function login(identifier: string, password: string) {
       id: user.id,
       username: user.username,
       fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
       role: user.role,
       branchId: user.branchId,
       teamId: user.teamId,
@@ -142,6 +143,7 @@ export async function refreshSession(userId: string) {
       id: user.id,
       username: user.username,
       fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
       role: user.role,
       branchId: user.branchId,
       teamId: user.teamId,
@@ -156,6 +158,7 @@ const profileSelect = {
   id: true,
   username: true,
   fullName: true,
+  avatarUrl: true,
   role: true,
   branchId: true,
   teamId: true,
@@ -214,6 +217,7 @@ export async function updateProfile(
   userId: string,
   data: {
     fullName?: string;
+    avatarUrl?: string | null;
     phapDanh?: string | null;
     dateOfBirth?: string | null;
     gender?: "MALE" | "FEMALE" | "OTHER";
@@ -232,22 +236,26 @@ export async function updateProfile(
   }
 
   const trimmedName = data.fullName?.trim();
+  const hasAvatarUpdate = data.avatarUrl !== undefined;
 
   await prisma.$transaction(async (tx) => {
-    if (trimmedName) {
-      const nextUsername = await resolveUpdatedUsername({
-        currentUsername: existing.username,
-        currentFullName: existing.fullName,
-        nextFullName: trimmedName,
-        userId,
-        db: tx,
-      });
+    if (trimmedName || hasAvatarUpdate) {
+      const nextUsername = trimmedName
+        ? await resolveUpdatedUsername({
+            currentUsername: existing.username,
+            currentFullName: existing.fullName,
+            nextFullName: trimmedName,
+            userId,
+            db: tx,
+          })
+        : null;
 
       await tx.user.update({
         where: { id: userId },
         data: {
-          fullName: trimmedName,
+          ...(trimmedName ? { fullName: trimmedName } : {}),
           ...(nextUsername ? { username: nextUsername } : {}),
+          ...(hasAvatarUpdate ? { avatarUrl: data.avatarUrl || null } : {}),
         },
       });
     }

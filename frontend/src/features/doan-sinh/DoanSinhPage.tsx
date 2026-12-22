@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Search, Eye, Pencil, Trash2 } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
@@ -38,6 +38,7 @@ export function DoanSinhPage() {
     getSession("gdpt_ds_branch", "ALL"),
   );
   const [modalOpen, setModalOpen] = useState(false);
+  const [viewingItem, setViewingItem] = useState<any | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
   const [originalPositionId, setOriginalPositionId] = useState<string>("");
@@ -378,8 +379,16 @@ export function DoanSinhPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
+                          onClick={() => setViewingItem(ds)}
+                          className="p-1.5 rounded-lg text-[#64748B] hover:text-[#2F6B4F] hover:bg-slate-100 cursor-pointer"
+                          title="Xem thông tin"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => openEdit(ds)}
                           className="p-1.5 rounded-lg text-[#64748B] hover:text-[#2F6B4F] hover:bg-slate-100 cursor-pointer"
+                          title="Sửa"
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -578,6 +587,119 @@ export function DoanSinhPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(viewingItem)}
+        onClose={() => setViewingItem(null)}
+        title="Thông tin Đoàn sinh"
+      >
+        {viewingItem && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="p-3 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Mã Đoàn sinh</p>
+                <p className="font-mono font-semibold text-[#1E293B] mt-0.5">
+                  {viewingItem.code}
+                </p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Trạng thái</p>
+                <div className="mt-1">
+                  <Badge variant={viewingItem.status === "ACTIVE" ? "success" : "warning"}>
+                    {STATUS_LABEL[viewingItem.status] || viewingItem.status}
+                  </Badge>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Họ và tên</p>
+                <p className="font-semibold text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.fullName || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Pháp danh</p>
+                <p className="font-medium text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.phapDanh || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Giới tính</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.gender === "MALE"
+                    ? "Nam"
+                    : viewingItem.person?.gender === "FEMALE"
+                      ? "Nữ"
+                      : "Khác"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Ngày sinh</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.dateOfBirth
+                    ? new Date(viewingItem.person.dateOfBirth).toLocaleDateString("vi-VN")
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Ngành</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.currentBranch?.name || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Đội</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.currentTeam?.name || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Chức vụ</p>
+                <p className="text-[#2F6B4F] font-medium mt-0.5">
+                  {viewingItem.person?.positionAssignments?.[0]?.position?.name || "Đoàn sinh"}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#64748B]">Điện thoại</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.phone || "—"}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-xs text-[#64748B]">Email</p>
+                <p className="text-[#1E293B] mt-0.5 break-all">
+                  {viewingItem.person?.email || "—"}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="text-xs text-[#64748B]">Địa chỉ</p>
+                <p className="text-[#1E293B] mt-0.5">
+                  {viewingItem.person?.address || "—"}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setViewingItem(null)}
+                className="px-4 py-2 text-sm border border-[#E2E8F0] rounded-lg hover:bg-slate-50 cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const item = viewingItem;
+                  setViewingItem(null);
+                  openEdit(item);
+                }}
+                className="px-4 py-2 text-sm font-semibold bg-[#2F6B4F] text-white rounded-lg hover:bg-[#1E4634] cursor-pointer"
+              >
+                Chỉnh sửa
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

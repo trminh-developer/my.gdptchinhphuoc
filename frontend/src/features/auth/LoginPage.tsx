@@ -11,7 +11,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [username, setUsername] = useState(() =>
-    getLocal("gdpt_last_username", "admin"),
+    getLocal("gdpt_last_username", ""),
   );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
