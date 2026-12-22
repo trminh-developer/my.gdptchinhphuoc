@@ -10,10 +10,20 @@ import {
   UserRole,
 } from "@prisma/client";
 
-export const loginSchema = z.object({
-  username: z.string().min(1, "Tên đăng nhập không được để trống"),
-  password: z.string().min(1, "Mật khẩu không được để trống"),
-});
+export const loginSchema = z
+  .object({
+    username: z.string().trim().optional(),
+    email: z.string().trim().optional(),
+    password: z.string().min(1, "Mật khẩu không được để trống"),
+  })
+  .refine((data) => Boolean(data.username || data.email), {
+    message: "Tên đăng nhập hoặc email không được để trống",
+    path: ["username"],
+  })
+  .transform((data) => ({
+    identifier: (data.username || data.email || "").trim(),
+    password: data.password,
+  }));
 
 export const createUserSchema = z.object({
   username: z.string().min(3, "Tên đăng nhập tối thiểu 3 ký tự"),

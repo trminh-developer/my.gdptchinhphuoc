@@ -88,17 +88,18 @@ export function LoginPage() {
                 htmlFor="login-username"
                 className="block text-xs font-semibold text-[#1E293B] mb-1.5"
               >
-                Tên đăng nhập
+                Tên đăng nhập hoặc Email
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   id="login-username"
                   type="text"
+                  autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-9 pr-3 py-2.5 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2F6B4F] focus:ring-2 focus:ring-[#2F6B4F]/15 transition-shadow"
-                  placeholder="Nhập tên đăng nhập"
+                  placeholder="Nhập tên đăng nhập hoặc email"
                   required
                 />
               </div>

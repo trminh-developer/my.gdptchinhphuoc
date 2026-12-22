@@ -1,7 +1,8 @@
 {
-  "name": "GĐPT Chính Phước - Hệ thống Quản lý Đoàn sinh",
+  "id": "/",
+  "name": "My GĐPT Chính Phước",
   "short_name": "GĐPT Chính Phước",
-  "description": "Hệ thống Quản lý Đoàn sinh, Huynh trưởng và Sinh hoạt Đơn vị GĐPT Chính Phước",
+  "description": "Hệ thống Quản lý Đoàn sinh, Huynh trưởng và Sinh hoạt của Đơn vị Gia Đình Phật Tử Chính Phước",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,16 +12,16 @@
   "lang": "vi",
   "icons": [
     {
-      "src": "/assets/image/Logo%20pagoda.jpg",
+      "src": "/assets/image/icon-192.png",
       "sizes": "192x192",
-      "type": "image/jpeg",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/image/Logo%20pagoda.jpg",
+      "src": "/assets/image/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

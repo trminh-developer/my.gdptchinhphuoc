@@ -7,7 +7,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const parsed = loginSchema.parse(body);
-    const result = await login(parsed.username, parsed.password);
+    const result = await login(parsed.identifier, parsed.password);
     const res = ok(result);
     const isProd = process.env.NODE_ENV === "production";
     res.cookies.set("gdpt_token", result.token, {

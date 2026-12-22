@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
-import { prisma } from "@/lib/prisma";
+import { prisma, getDbProviderSafe } from "@/lib/prisma";
 import { JWT_SECRET, JWT_EXPIRES_IN } from "@/config/constants";
 import { ApiError } from "@/common/filters/api-error";
 import { recordAuditLog } from "@/common/decorators/audit";
@@ -22,19 +22,54 @@ export async function signAuthToken(user: {
     .sign(JWT_SECRET);
 }
 
-export async function login(username: string, password: string) {
-  const user = await prisma.user.findUnique({
-    where: { username },
-    include: {
-      branch: { select: { id: true, code: true, name: true } },
-      team: { select: { id: true, code: true, name: true } },
-    },
+const loginUserInclude = {
+  branch: { select: { id: true, code: true, name: true } },
+  team: { select: { id: true, code: true, name: true } },
+} as const;
+
+async function findUserByIdentifier(identifier: string) {
+  const byUsername = await prisma.user.findUnique({
+    where: { username: identifier },
+    include: loginUserInclude,
   });
+  if (byUsername) {
+    return { user: byUsername, loginBy: "username" as const };
+  }
+
+  if (!identifier.includes("@")) {
+    return { user: null, loginBy: "username" as const };
+  }
+
+  const emailFilter =
+    getDbProviderSafe() === "mysql"
+      ? { equals: identifier }
+      : { equals: identifier, mode: "insensitive" as const };
+
+  const matches = await prisma.user.findMany({
+    where: { person: { email: emailFilter } },
+    include: loginUserInclude,
+    take: 2,
+  });
+
+  if (matches.length > 1) {
+    throw new ApiError(
+      409,
+      "Email này đang được gắn với nhiều tài khoản. Vui lòng đăng nhập bằng tên đăng nhập.",
+      "AMBIGUOUS_EMAIL",
+    );
+  }
+
+  return { user: matches[0] ?? null, loginBy: "email" as const };
+}
+
+export async function login(identifier: string, password: string) {
+  const normalized = identifier.trim();
+  const { user, loginBy } = await findUserByIdentifier(normalized);
 
   if (!user || !user.isActive) {
     throw new ApiError(
       401,
-      "Tên đăng nhập hoặc mật khẩu không đúng.",
+      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
       "INVALID_CREDENTIALS",
     );
   }
@@ -43,7 +78,7 @@ export async function login(username: string, password: string) {
   if (!valid) {
     throw new ApiError(
       401,
-      "Tên đăng nhập hoặc mật khẩu không đúng.",
+      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
       "INVALID_CREDENTIALS",
     );
   }
@@ -59,7 +94,7 @@ export async function login(username: string, password: string) {
     action: "LOGIN",
     entityType: "User",
     entityId: user.id,
-    details: { username: user.username, role: user.role },
+    details: { username: user.username, role: user.role, loginBy },
   });
 
   return {

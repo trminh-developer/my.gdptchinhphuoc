@@ -50,9 +50,18 @@ export const openApiSpec = {
       },
       LoginRequest: {
         type: "object",
-        required: ["username", "password"],
+        required: ["password"],
         properties: {
-          username: { type: "string", example: "admin" },
+          username: {
+            type: "string",
+            example: "admin",
+            description: "Tên đăng nhập hoặc email liên kết tài khoản",
+          },
+          email: {
+            type: "string",
+            format: "email",
+            description: "Email liên kết tài khoản (có thể truyền thay cho username)",
+          },
           password: { type: "string", format: "password", example: "admin123" },
         },
       },
