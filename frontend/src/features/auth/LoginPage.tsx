@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Lock, User, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { Footer } from "@/components/ui/Footer";
+import { ThreeSmoothScene } from "@/components/ui/ThreeSmoothScene";
 import { api, setAuthSession } from "../../services/api";
 import { canAccessRoute, getDefaultRoute } from "../../utils/roles";
 import { getLocal, setLocal } from "../../utils/storage";
@@ -46,8 +47,9 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F4F8F6] via-[#ECF3EF] to-[#E3EDE7] flex flex-col">
-      <div className="flex-1 flex items-center justify-center p-4">
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#F4F8F6] via-[#ECF3EF] to-[#E3EDE7] flex flex-col">
+      <ThreeSmoothScene className="absolute inset-0 z-0 opacity-80" />
+      <div className="relative z-10 flex-1 flex items-center justify-center p-4">
         <motion.div
           initial={{ opacity: 0, y: 12, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -148,7 +150,9 @@ export function LoginPage() {
           </form>
         </motion.div>
       </div>
-      <Footer />
+      <div className="relative z-10">
+        <Footer />
+      </div>
     </div>
   );
 }
