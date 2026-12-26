@@ -1,4 +1,11 @@
-import { ActivityScope, ActivityStatus, AttendanceStatus, DoanSinhStatus, UserRole } from "@prisma/client";
+import {
+  ActivityScope,
+  ActivityStatus,
+  AttendanceStatus,
+  DoanSinhStatus,
+  Prisma,
+  UserRole,
+} from "@prisma/client";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
@@ -28,25 +35,11 @@ const ATTENDANCE_MANAGER_ROLES: UserRole[] = [
   UserRole.DOAN_PHO,
 ];
 
-export async function getAttendanceByActivity(
+function buildScopedDoanSinhWhere(
   actor: AuthUser,
-  activityId: string,
+  activity: { scopeType: ActivityScope; branchId: string | null; teamId: string | null },
   branchId?: string,
-) {
-  await syncActivityStatuses();
-
-  const activity = await prisma.activity.findUnique({
-    where: { id: activityId },
-    include: {
-      branch: { select: { id: true, name: true } },
-      team: { select: { id: true, name: true } },
-    },
-  });
-
-  if (!activity) {
-    throw new ApiError(404, "Không tìm thấy hoạt động.", "NOT_FOUND");
-  }
-
+): Record<string, unknown> {
   const dsWhere: Record<string, unknown> = { status: DoanSinhStatus.ACTIVE };
 
   if (actor.role === UserRole.DOAN_SINH) {
@@ -67,8 +60,150 @@ export async function getAttendanceByActivity(
     dsWhere.currentTeamId = activity.teamId;
   }
 
+  return dsWhere;
+}
+
+async function finalizeCompletedActivityAttendance(
+  activityId: string,
+  doanSinhIds: string[],
+  recordMap: Map<string, { id: string; doanSinhId: string; status: AttendanceStatus; reason: string | null }>,
+) {
+  const missingDsIds = doanSinhIds.filter((id) => !recordMap.has(id));
+  const unmarkedIds = doanSinhIds
+    .map((id) => recordMap.get(id))
+    .filter((rec): rec is NonNullable<typeof rec> => Boolean(rec && rec.status === AttendanceStatus.UNMARKED))
+    .map((rec) => rec.id);
+
+  if (missingDsIds.length === 0 && unmarkedIds.length === 0) return;
+
+  await prisma.$transaction(async (tx) => {
+    if (missingDsIds.length > 0) {
+      await tx.attendance.createMany({
+        data: missingDsIds.map((doanSinhId) => ({
+          activityId,
+          doanSinhId,
+          status: AttendanceStatus.UNEXCUSED_ABSENT,
+          reason: "Không điểm danh",
+        })),
+        skipDuplicates: true,
+      });
+    }
+    if (unmarkedIds.length > 0) {
+      await tx.attendance.updateMany({
+        where: { id: { in: unmarkedIds } },
+        data: { status: AttendanceStatus.UNEXCUSED_ABSENT, reason: "Không điểm danh" },
+      });
+    }
+  });
+
+  const refreshed = await prisma.attendance.findMany({ where: { activityId } });
+  recordMap.clear();
+  for (const r of refreshed) {
+    recordMap.set(r.doanSinhId, r);
+  }
+}
+
+async function upsertAttendanceRecordWithHistory(
+  tx: Prisma.TransactionClient,
+  params: {
+    existing: { id: string; status: AttendanceStatus; reason: string | null } | undefined;
+    activityId: string;
+    doanSinhId: string;
+    status: AttendanceStatus;
+    reason: string | null;
+    actorId: string;
+    skipIfSameReason?: boolean;
+  },
+) {
+  if (params.existing) {
+    const statusChanged = params.existing.status !== params.status;
+    const reasonChanged = !params.skipIfSameReason && params.existing.reason !== params.reason;
+    if (!statusChanged && !reasonChanged) return;
+
+    await tx.attendance.update({
+      where: { id: params.existing.id },
+      data: {
+        status: params.status,
+        reason: params.reason,
+        markedById: params.actorId,
+      },
+    });
+    await tx.attendanceHistory.create({
+      data: {
+        attendanceId: params.existing.id,
+        oldStatus: params.existing.status,
+        newStatus: params.status,
+        reason: params.reason,
+        changedById: params.actorId,
+      },
+    });
+    return;
+  }
+
+  const created = await tx.attendance.create({
+    data: {
+      activityId: params.activityId,
+      doanSinhId: params.doanSinhId,
+      status: params.status,
+      reason: params.reason,
+      markedById: params.actorId,
+    },
+  });
+  await tx.attendanceHistory.create({
+    data: {
+      attendanceId: created.id,
+      oldStatus: null,
+      newStatus: params.status,
+      reason: params.reason,
+      changedById: params.actorId,
+    },
+  });
+}
+
+async function verifyAttendanceQrToken(token: string) {
+  let payload: Record<string, unknown>;
+  try {
+    const verified = await jwtVerify(token, JWT_SECRET);
+    payload = verified.payload as Record<string, unknown>;
+  } catch {
+    throw new ApiError(
+      400,
+      "Mã QR điểm danh không hợp lệ hoặc đã hết hạn (tối đa 15 phút).",
+      "INVALID_OR_EXPIRED_QR",
+    );
+  }
+
+  if (payload.purpose !== "ATTENDANCE_QR" || typeof payload.activityId !== "string") {
+    throw new ApiError(400, "Mã QR không đúng định dạng điểm danh.", "INVALID_QR");
+  }
+
+  return {
+    activityId: payload.activityId,
+    branchId: typeof payload.branchId === "string" ? payload.branchId : null,
+  };
+}
+
+export async function getAttendanceByActivity(
+  actor: AuthUser,
+  activityId: string,
+  branchId?: string,
+) {
+  await syncActivityStatuses();
+
+  const activity = await prisma.activity.findUnique({
+    where: { id: activityId },
+    include: {
+      branch: { select: { id: true, name: true } },
+      team: { select: { id: true, name: true } },
+    },
+  });
+
+  if (!activity) {
+    throw new ApiError(404, "Không tìm thấy hoạt động.", "NOT_FOUND");
+  }
+
   const doanSinhs = await prisma.doanSinh.findMany({
-    where: dsWhere,
+    where: buildScopedDoanSinhWhere(actor, activity, branchId),
     include: {
       person: { select: { fullName: true, phapDanh: true } },
       currentBranch: { select: { id: true, name: true } },
@@ -84,44 +219,11 @@ export async function getAttendanceByActivity(
 
   const isCompleted = activity.status === ActivityStatus.COMPLETED;
   if (isCompleted) {
-    const missingDsIds = doanSinhs
-      .filter((ds) => !recordMap.has(ds.id))
-      .map((ds) => ds.id);
-    const unmarkedIds = doanSinhs
-      .map((ds) => recordMap.get(ds.id))
-      .filter((rec): rec is NonNullable<typeof rec> => Boolean(rec && rec.status === AttendanceStatus.UNMARKED))
-      .map((rec) => rec.id);
-
-    if (missingDsIds.length > 0 || unmarkedIds.length > 0) {
-      await prisma.$transaction(async (tx) => {
-        if (missingDsIds.length > 0) {
-          await tx.attendance.createMany({
-            data: missingDsIds.map((doanSinhId) => ({
-              activityId,
-              doanSinhId,
-              status: AttendanceStatus.UNEXCUSED_ABSENT,
-              reason: "Không điểm danh",
-            })),
-            skipDuplicates: true,
-          });
-        }
-        if (unmarkedIds.length > 0) {
-          await tx.attendance.updateMany({
-            where: { id: { in: unmarkedIds } },
-            data: {
-              status: AttendanceStatus.UNEXCUSED_ABSENT,
-              reason: "Không điểm danh",
-            },
-          });
-        }
-      });
-
-      const refreshed = await prisma.attendance.findMany({ where: { activityId } });
-      recordMap.clear();
-      for (const r of refreshed) {
-        recordMap.set(r.doanSinhId, r);
-      }
-    }
+    await finalizeCompletedActivityAttendance(
+      activityId,
+      doanSinhs.map((ds) => ds.id),
+      recordMap,
+    );
   }
 
   const rows = doanSinhs.map((ds) => {
@@ -159,8 +261,8 @@ export async function batchMarkAttendance(
     throw new ApiError(404, "Không tìm thấy hoạt động.", "NOT_FOUND");
   }
 
+  const targetIds = input.records.map((r) => r.doanSinhId);
   if (!isUnitLevel(actor)) {
-    const targetIds = input.records.map((r) => r.doanSinhId);
     const targets = await prisma.doanSinh.findMany({
       where: { id: { in: targetIds } },
       select: { id: true, currentBranchId: true },
@@ -171,56 +273,21 @@ export async function batchMarkAttendance(
   }
 
   await prisma.$transaction(async (tx) => {
-    for (const item of input.records) {
-      const existing = await tx.attendance.findUnique({
-        where: {
-          activityId_doanSinhId: {
-            activityId: input.activityId,
-            doanSinhId: item.doanSinhId,
-          },
-        },
-      });
+    const existingList = await tx.attendance.findMany({
+      where: { activityId: input.activityId, doanSinhId: { in: targetIds } },
+      select: { id: true, doanSinhId: true, status: true, reason: true },
+    });
+    const existingByDs = new Map(existingList.map((e) => [e.doanSinhId, e]));
 
-      if (existing) {
-        if (existing.status !== item.status || existing.reason !== (item.reason ?? null)) {
-          await tx.attendance.update({
-            where: { id: existing.id },
-            data: {
-              status: item.status,
-              reason: item.reason ?? null,
-              markedById: actor.id,
-            },
-          });
-          await tx.attendanceHistory.create({
-            data: {
-              attendanceId: existing.id,
-              oldStatus: existing.status,
-              newStatus: item.status,
-              reason: item.reason ?? null,
-              changedById: actor.id,
-            },
-          });
-        }
-      } else {
-        const created = await tx.attendance.create({
-          data: {
-            activityId: input.activityId,
-            doanSinhId: item.doanSinhId,
-            status: item.status,
-            reason: item.reason ?? null,
-            markedById: actor.id,
-          },
-        });
-        await tx.attendanceHistory.create({
-          data: {
-            attendanceId: created.id,
-            oldStatus: null,
-            newStatus: item.status,
-            reason: item.reason ?? null,
-            changedById: actor.id,
-          },
-        });
-      }
+    for (const item of input.records) {
+      await upsertAttendanceRecordWithHistory(tx, {
+        existing: existingByDs.get(item.doanSinhId),
+        activityId: input.activityId,
+        doanSinhId: item.doanSinhId,
+        status: item.status,
+        reason: item.reason ?? null,
+        actorId: actor.id,
+      });
     }
   });
 
@@ -294,21 +361,7 @@ export async function createAttendanceQr(
 }
 
 export async function checkInWithQr(actor: AuthUser, token: string) {
-  let payload: Record<string, unknown>;
-  try {
-    const verified = await jwtVerify(token, JWT_SECRET);
-    payload = verified.payload as Record<string, unknown>;
-  } catch {
-    throw new ApiError(
-      400,
-      "Mã QR điểm danh không hợp lệ hoặc đã hết hạn (tối đa 15 phút).",
-      "INVALID_OR_EXPIRED_QR",
-    );
-  }
-
-  if (payload.purpose !== "ATTENDANCE_QR" || typeof payload.activityId !== "string") {
-    throw new ApiError(400, "Mã QR không đúng định dạng điểm danh.", "INVALID_QR");
-  }
+  const qrPayload = await verifyAttendanceQrToken(token);
 
   if (!actor.personId) {
     throw new ApiError(403, "Tài khoản chưa liên kết hồ sơ Đoàn sinh.", "FORBIDDEN");
@@ -325,13 +378,12 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
     throw new ApiError(403, "Chỉ Đoàn sinh đang sinh hoạt mới có thể tự điểm danh qua QR.", "FORBIDDEN");
   }
 
-  const qrBranchId = typeof payload.branchId === "string" ? payload.branchId : null;
-  if (qrBranchId && doanSinh.currentBranchId !== qrBranchId) {
+  if (qrPayload.branchId && doanSinh.currentBranchId !== qrPayload.branchId) {
     throw new ApiError(403, "Mã QR này thuộc ngành khác, không áp dụng cho bạn.", "FORBIDDEN");
   }
 
   const activity = await prisma.activity.findUnique({
-    where: { id: payload.activityId },
+    where: { id: qrPayload.activityId },
     select: { id: true, code: true, title: true, startTime: true },
   });
   if (!activity) {
@@ -352,48 +404,18 @@ export async function checkInWithQr(actor: AuthUser, token: string) {
           doanSinhId: doanSinh.id,
         },
       },
+      select: { id: true, status: true, reason: true },
     });
 
-    if (existing) {
-      if (existing.status !== checkInStatus) {
-        await tx.attendance.update({
-          where: { id: existing.id },
-          data: {
-            status: checkInStatus,
-            reason: checkInReason,
-            markedById: actor.id,
-          },
-        });
-        await tx.attendanceHistory.create({
-          data: {
-            attendanceId: existing.id,
-            oldStatus: existing.status,
-            newStatus: checkInStatus,
-            reason: checkInReason,
-            changedById: actor.id,
-          },
-        });
-      }
-    } else {
-      const created = await tx.attendance.create({
-        data: {
-          activityId: activity.id,
-          doanSinhId: doanSinh.id,
-          status: checkInStatus,
-          reason: checkInReason,
-          markedById: actor.id,
-        },
-      });
-      await tx.attendanceHistory.create({
-        data: {
-          attendanceId: created.id,
-          oldStatus: null,
-          newStatus: checkInStatus,
-          reason: checkInReason,
-          changedById: actor.id,
-        },
-      });
-    }
+    await upsertAttendanceRecordWithHistory(tx, {
+      existing: existing ?? undefined,
+      activityId: activity.id,
+      doanSinhId: doanSinh.id,
+      status: checkInStatus,
+      reason: checkInReason,
+      actorId: actor.id,
+      skipIfSameReason: true,
+    });
   });
 
   await recordAuditLog({

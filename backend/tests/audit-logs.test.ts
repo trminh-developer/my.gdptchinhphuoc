@@ -1,8 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const { findManyMock, countMock } = vi.hoisted(() => ({
+  findManyMock: vi.fn(),
+  countMock: vi.fn(),
+}));
 
-import { buildAuditLogWhere } from "../src/modules/audit-logs/audit-logs.service";
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    auditLog: {
+      findMany: findManyMock,
+      count: countMock,
+    },
+  },
+}));
+
+import {
+  buildAuditLogWhere,
+  listAuditLogs,
+} from "../src/modules/audit-logs/audit-logs.service";
 
 describe("buildAuditLogWhere", () => {
   it("returns empty filter when no options are provided", () => {
@@ -32,5 +47,58 @@ describe("buildAuditLogWhere", () => {
     ).toThrow(/lớn hơn/);
 
     expect(() => buildAuditLogWhere({ from: "not-a-date" })).toThrow(/không hợp lệ/);
+  });
+});
+
+describe("listAuditLogs", () => {
+  beforeEach(() => {
+    findManyMock.mockReset();
+    countMock.mockReset();
+  });
+
+  it("returns paginated items with actual total count", async () => {
+    const fakeItems = [{ id: "1" }, { id: "2" }];
+    findManyMock.mockResolvedValue(fakeItems);
+    countMock.mockResolvedValue(425);
+
+    const result = await listAuditLogs({ limit: 50, page: 3, from: "2026-12-01" });
+
+    expect(findManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 50,
+        skip: 100,
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    expect(countMock).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        createdAt: expect.objectContaining({ gte: expect.any(Date) }),
+      }),
+    });
+    expect(result).toEqual({
+      items: fakeItems,
+      total: 425,
+      page: 3,
+      limit: 50,
+      totalPages: 9,
+    });
+  });
+
+  it("clamps limit to 200 and page to 1", async () => {
+    findManyMock.mockResolvedValue([]);
+    countMock.mockResolvedValue(0);
+
+    const result = await listAuditLogs({ limit: 999, page: 0 });
+
+    expect(findManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 200, skip: 0 }),
+    );
+    expect(result).toEqual({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 200,
+      totalPages: 1,
+    });
   });
 });

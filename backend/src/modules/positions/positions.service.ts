@@ -8,111 +8,26 @@ import {
 } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
 
-export async function listPositions(
-  scopeType?: PositionScope,
-  branchId?: string,
-) {
-  return prisma.position.findMany({
-    where: {
-      ...(scopeType ? { scopeType } : {}),
-      ...(branchId ? { OR: [{ branchId }, { branchId: null }] } : {}),
-    },
-    include: {
-      branch: { select: { id: true, name: true } },
-    },
-    orderBy: [{ scopeType: "asc" }, { isPrimary: "desc" }, { name: "asc" }],
-  });
-}
+const ASSIGNMENT_INCLUDE = {
+  person: { select: { id: true, fullName: true, phapDanh: true } },
+  position: true,
+  branch: { select: { id: true, name: true } },
+  team: { select: { id: true, name: true } },
+} as const;
 
-export async function listPositionAssignments(filters: {
-  status?: AssignmentStatus;
-  branchId?: string;
-  teamId?: string;
-  personId?: string;
-}) {
-  return prisma.positionAssignment.findMany({
-    where: {
-      ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.branchId ? { branchId: filters.branchId } : {}),
-      ...(filters.teamId ? { teamId: filters.teamId } : {}),
-      ...(filters.personId ? { personId: filters.personId } : {}),
-    },
-    include: {
-      person: {
-        select: {
-          id: true,
-          fullName: true,
-          phapDanh: true,
-          huynhTruong: { select: { id: true, code: true } },
-          doanSinh: { select: { id: true, code: true } },
-        },
-      },
-      position: true,
-      organization: { select: { id: true, name: true } },
-      branch: { select: { id: true, name: true } },
-      team: { select: { id: true, name: true } },
-    },
-    orderBy: [{ status: "asc" }, { startDate: "desc" }],
-  });
-}
-
-export async function assignPosition(
+async function resolveAssignmentScope(
   data: {
-    personId: string;
-    positionId: string;
     scopeType: PositionScope;
     organizationId?: string | null;
     branchId?: string | null;
     teamId?: string | null;
-    startDate: string;
-    endDate?: string | null;
-    note?: string | null;
-    replaceExisting?: boolean;
   },
+  positionBranchId: string | null,
   actor: AuthUser,
 ) {
-  if (
-    !isUnitLevel(actor) &&
-    actor.role !== UserRole.DOAN_TRUONG &&
-    actor.role !== UserRole.DOAN_PHO
-  ) {
-    throw new ApiError(
-      403,
-      "Bạn không có quyền bổ nhiệm chức vụ (BR16).",
-      "FORBIDDEN",
-    );
-  }
-
-  const position = await prisma.position.findUnique({
-    where: { id: data.positionId },
-  });
-  if (!position) {
-    throw new ApiError(404, "Không tìm thấy chức vụ.", "NOT_FOUND");
-  }
-
-  if (position.scopeType !== data.scopeType) {
-    throw new ApiError(
-      400,
-      "Phạm vi bổ nhiệm không khớp với chức vụ đã chọn.",
-      "INVALID_SCOPE",
-    );
-  }
-
-  // BR10: Ngày kết thúc không được trước ngày bắt đầu
-  const startDate = new Date(data.startDate);
-  const endDate = data.endDate ? new Date(data.endDate) : null;
-  if (endDate && endDate < startDate) {
-    throw new ApiError(
-      400,
-      "Ngày kết thúc không được trước ngày bắt đầu (BR10).",
-      "INVALID_DATE_RANGE",
-    );
-  }
-
-  // Scope validation
-  let resolvedOrgId = data.organizationId ?? null;
-  const resolvedBranchId = data.branchId ?? null;
-  const resolvedTeamId = data.teamId ?? null;
+  let organizationId = data.organizationId ?? null;
+  const branchId = data.branchId ?? null;
+  const teamId = data.teamId ?? null;
 
   if (data.scopeType === PositionScope.UNIT) {
     if (!isUnitLevel(actor)) {
@@ -122,64 +37,71 @@ export async function assignPosition(
         "FORBIDDEN",
       );
     }
-    if (!resolvedOrgId) {
+    if (!organizationId) {
       const org = await prisma.organization.findFirst();
-      resolvedOrgId = org?.id ?? null;
+      organizationId = org?.id ?? null;
     }
-  } else if (data.scopeType === PositionScope.BRANCH) {
-    if (!resolvedBranchId) {
+    return { organizationId, branchId, teamId };
+  }
+
+  if (data.scopeType === PositionScope.BRANCH) {
+    if (!branchId) {
       throw new ApiError(
         400,
         "Vui lòng chọn ngành cho chức vụ cấp ngành.",
         "BRANCH_REQUIRED",
       );
     }
-    assertBranchAccess(actor, resolvedBranchId);
-  } else if (data.scopeType === PositionScope.TEAM) {
-    if (!resolvedBranchId || !resolvedTeamId) {
-      throw new ApiError(
-        400,
-        "Vui lòng chọn ngành và đội cho chức vụ phụ trách đội.",
-        "TEAM_REQUIRED",
-      );
-    }
-    assertBranchAccess(actor, resolvedBranchId);
-    const team = await prisma.team.findUnique({
-      where: { id: resolvedTeamId },
-    });
-    if (!team || team.branchId !== resolvedBranchId) {
-      throw new ApiError(
-        400,
-        "Đội không thuộc ngành đã chọn.",
-        "INVALID_TEAM_BRANCH",
-      );
-    }
-    // BR05: Chức danh phụ trách đội phải phù hợp với ngành
-    if (position.branchId && position.branchId !== resolvedBranchId) {
-      throw new ApiError(
-        400,
-        "Chức danh phụ trách đội không phù hợp với ngành đã chọn (BR05).",
-        "INVALID_BRANCH_POSITION",
-      );
-    }
+    assertBranchAccess(actor, branchId);
+    return { organizationId, branchId, teamId };
   }
 
-  // BR09: Người được bổ nhiệm phải phù hợp với chức vụ
+  if (!branchId || !teamId) {
+    throw new ApiError(
+      400,
+      "Vui lòng chọn ngành và đội cho chức vụ phụ trách đội.",
+      "TEAM_REQUIRED",
+    );
+  }
+  assertBranchAccess(actor, branchId);
+
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (!team || team.branchId !== branchId) {
+    throw new ApiError(400, "Đội không thuộc ngành đã chọn.", "INVALID_TEAM_BRANCH");
+  }
+  // BR05: Chức danh phụ trách đội phải phù hợp với ngành
+  if (positionBranchId && positionBranchId !== branchId) {
+    throw new ApiError(
+      400,
+      "Chức danh phụ trách đội không phù hợp với ngành đã chọn (BR05).",
+      "INVALID_BRANCH_POSITION",
+    );
+  }
+
+  return { organizationId, branchId, teamId };
+}
+
+async function validateAssigneeEligibility(
+  personId: string,
+  targetType: string,
+  scopeType: PositionScope,
+  teamId: string | null,
+) {
   const person = await prisma.person.findUnique({
-    where: { id: data.personId },
+    where: { id: personId },
     include: { huynhTruong: true, doanSinh: true },
   });
   if (!person) {
     throw new ApiError(404, "Không tìm thấy nhân sự.", "NOT_FOUND");
   }
-  if (position.targetType === "HUYNH_TRUONG" && !person.huynhTruong) {
+  if (targetType === "HUYNH_TRUONG" && !person.huynhTruong) {
     throw new ApiError(
       400,
       "Chức vụ này chỉ dành cho Huynh trưởng (BR09).",
       "INVALID_PERSON_TYPE",
     );
   }
-  if (position.targetType === "DOAN_SINH" && !person.doanSinh) {
+  if (targetType === "DOAN_SINH" && !person.doanSinh) {
     throw new ApiError(
       400,
       "Chức vụ phụ trách đội này dành cho Đoàn sinh (BR09).",
@@ -187,9 +109,9 @@ export async function assignPosition(
     );
   }
   if (
-    data.scopeType === PositionScope.TEAM &&
+    scopeType === PositionScope.TEAM &&
     person.doanSinh &&
-    person.doanSinh.currentTeamId !== resolvedTeamId
+    person.doanSinh.currentTeamId !== teamId
   ) {
     throw new ApiError(
       400,
@@ -197,197 +119,104 @@ export async function assignPosition(
       "PERSON_NOT_IN_TEAM",
     );
   }
-
-  // BR03, BR08, BR11: Exclusive position & no time overlap
-  if (position.isExclusive) {
-    const existingAssignments = await prisma.positionAssignment.findMany({
-      where: {
-        positionId: position.id,
-        organizationId:
-          data.scopeType === PositionScope.UNIT ? resolvedOrgId : undefined,
-        branchId:
-          data.scopeType !== PositionScope.UNIT ? resolvedBranchId : undefined,
-        teamId:
-          data.scopeType === PositionScope.TEAM ? resolvedTeamId : undefined,
-        OR: [
-          { status: AssignmentStatus.ACTIVE },
-          // Check time overlap for ended assignments (allow same-day handover: old.endDate === new.startDate)
-          {
-            status: AssignmentStatus.ENDED,
-            AND: [
-              { startDate: { lt: endDate ?? new Date("2999-12-31") } },
-              {
-                OR: [{ endDate: null }, { endDate: { gt: startDate } }],
-              },
-            ],
-          },
-        ],
-      },
-      include: { person: { select: { fullName: true } } },
-    });
-
-    const activeConflicts = existingAssignments.filter(
-      (a) => a.status === AssignmentStatus.ACTIVE,
-    );
-    if (activeConflicts.length > 0) {
-      if (data.replaceExisting) {
-        for (const conflict of activeConflicts) {
-          await prisma.positionAssignment.update({
-            where: { id: conflict.id },
-            data: {
-              status: AssignmentStatus.ENDED,
-              endDate: startDate,
-              note: "Miễn nhiệm do bổ nhiệm nhân sự mới thay thế",
-            },
-          });
-          await syncUserRoleFromAssignments(conflict.personId);
-        }
-      } else {
-        throw new ApiError(
-          409,
-          `Vị trí "${position.name}" hiện đang do "${activeConflicts[0].person.fullName}" đảm nhiệm (BR03/BR08/BR11). Vui lòng miễn nhiệm người cũ trước khi bổ nhiệm mới.`,
-          "POSITION_OCCUPIED",
-        );
-      }
-    }
-
-    const endedConflicts = existingAssignments.filter(
-      (a) => a.status === AssignmentStatus.ENDED,
-    );
-    if (endedConflicts.length > 0) {
-      throw new ApiError(
-        409,
-        `Khoảng thời gian bổ nhiệm bị chồng lấn với một lần bổ nhiệm trước đó cho vị trí "${position.name}" (BR11).`,
-        "OVERLAPPING_ASSIGNMENT",
-      );
-    }
-  }
-
-  const created = await prisma.positionAssignment.create({
-    data: {
-      personId: data.personId,
-      positionId: position.id,
-      scopeType: data.scopeType,
-      organizationId: resolvedOrgId,
-      branchId: resolvedBranchId,
-      teamId: resolvedTeamId,
-      startDate,
-      endDate,
-      status: AssignmentStatus.ACTIVE,
-      note: data.note || null,
-      createdById: actor.id,
-    },
-    include: {
-      person: { select: { id: true, fullName: true, phapDanh: true } },
-      position: true,
-      branch: { select: { id: true, name: true } },
-      team: { select: { id: true, name: true } },
-    },
-  });
-
-  // Sync linked User role & scope (never overwrite ADMIN)
-  const linkedUser = await prisma.user.findUnique({
-    where: { personId: data.personId },
-    select: { id: true, role: true },
-  });
-  if (linkedUser && linkedUser.role !== UserRole.ADMIN) {
-    let syncedRole: UserRole = linkedUser.role;
-    if (data.scopeType === PositionScope.UNIT) {
-      syncedRole =
-        position.code === "GIA_TRUONG"
-          ? UserRole.GIA_TRUONG
-          : UserRole.BAN_THUONG_VU;
-    } else if (data.scopeType === PositionScope.BRANCH) {
-      syncedRole =
-        position.code === "DOAN_TRUONG"
-          ? UserRole.DOAN_TRUONG
-          : UserRole.DOAN_PHO;
-    } else if (data.scopeType === PositionScope.TEAM) {
-      syncedRole = UserRole.PHU_TRACH_DOI;
-    }
-
-    await prisma.user.update({
-      where: { id: linkedUser.id },
-      data: {
-        role: syncedRole,
-        branchId: resolvedBranchId,
-        teamId: resolvedTeamId,
-      },
-    });
-  }
-
-  await recordAuditLog({
-    userId: actor.id,
-    action: "ASSIGN_POSITION",
-    entityType: "PositionAssignment",
-    entityId: created.id,
-    details: {
-      personId: data.personId,
-      position: position.name,
-      scopeType: data.scopeType,
-    },
-  });
-
-  return created;
 }
 
-export async function endPositionAssignment(
-  id: string,
-  data: { endDate: string; note?: string | null },
-  actor: AuthUser,
+async function handleExclusivePositionConflicts(params: {
+  positionId: string;
+  positionName: string;
+  scopeType: PositionScope;
+  organizationId: string | null;
+  branchId: string | null;
+  teamId: string | null;
+  startDate: Date;
+  endDate: Date | null;
+  replaceExisting?: boolean;
+}) {
+  const existingAssignments = await prisma.positionAssignment.findMany({
+    where: {
+      positionId: params.positionId,
+      organizationId:
+        params.scopeType === PositionScope.UNIT ? params.organizationId : undefined,
+      branchId: params.scopeType !== PositionScope.UNIT ? params.branchId : undefined,
+      teamId: params.scopeType === PositionScope.TEAM ? params.teamId : undefined,
+      OR: [
+        { status: AssignmentStatus.ACTIVE },
+        {
+          status: AssignmentStatus.ENDED,
+          AND: [
+            { startDate: { lt: params.endDate ?? new Date("2999-12-31") } },
+            { OR: [{ endDate: null }, { endDate: { gt: params.startDate } }] },
+          ],
+        },
+      ],
+    },
+    include: { person: { select: { fullName: true } } },
+  });
+
+  const activeConflicts = existingAssignments.filter(
+    (a) => a.status === AssignmentStatus.ACTIVE,
+  );
+  if (activeConflicts.length > 0) {
+    if (!params.replaceExisting) {
+      throw new ApiError(
+        409,
+        `Vị trí "${params.positionName}" hiện đang do "${activeConflicts[0].person.fullName}" đảm nhiệm (BR03/BR08/BR11). Vui lòng miễn nhiệm người cũ trước khi bổ nhiệm mới.`,
+        "POSITION_OCCUPIED",
+      );
+    }
+    for (const conflict of activeConflicts) {
+      await prisma.positionAssignment.update({
+        where: { id: conflict.id },
+        data: {
+          status: AssignmentStatus.ENDED,
+          endDate: params.startDate,
+          note: "Miễn nhiệm do bổ nhiệm nhân sự mới thay thế",
+        },
+      });
+      await syncUserRoleFromAssignments(conflict.personId);
+    }
+  }
+
+  const endedConflicts = existingAssignments.filter(
+    (a) => a.status === AssignmentStatus.ENDED,
+  );
+  if (endedConflicts.length > 0) {
+    throw new ApiError(
+      409,
+      `Khoảng thời gian bổ nhiệm bị chồng lấn với một lần bổ nhiệm trước đó cho vị trí "${params.positionName}" (BR11).`,
+      "OVERLAPPING_ASSIGNMENT",
+    );
+  }
+}
+
+async function syncAssignedUserRole(
+  personId: string,
+  scopeType: PositionScope,
+  positionCode: string,
+  branchId: string | null,
+  teamId: string | null,
 ) {
-  if (!isUnitLevel(actor) && actor.role !== UserRole.DOAN_TRUONG) {
-    throw new ApiError(
-      403,
-      "Bạn không có quyền miễn nhiệm chức vụ (BR16).",
-      "FORBIDDEN",
-    );
-  }
-
-  const existing = await prisma.positionAssignment.findUnique({
-    where: { id },
+  const linkedUser = await prisma.user.findUnique({
+    where: { personId },
+    select: { id: true, role: true },
   });
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy phân công chức vụ.", "NOT_FOUND");
+  if (!linkedUser || linkedUser.role === UserRole.ADMIN) return;
+
+  let syncedRole: UserRole = linkedUser.role;
+  if (scopeType === PositionScope.UNIT) {
+    syncedRole =
+      positionCode === "GIA_TRUONG" ? UserRole.GIA_TRUONG : UserRole.BAN_THUONG_VU;
+  } else if (scopeType === PositionScope.BRANCH) {
+    syncedRole =
+      positionCode === "DOAN_TRUONG" ? UserRole.DOAN_TRUONG : UserRole.DOAN_PHO;
+  } else if (scopeType === PositionScope.TEAM) {
+    syncedRole = UserRole.PHU_TRACH_DOI;
   }
 
-  if (existing.branchId && !isUnitLevel(actor)) {
-    assertBranchAccess(actor, existing.branchId);
-  }
-
-  const endDate = new Date(data.endDate);
-  if (endDate < existing.startDate) {
-    throw new ApiError(
-      400,
-      "Ngày kết thúc không được trước ngày bắt đầu (BR10).",
-      "INVALID_DATE_RANGE",
-    );
-  }
-
-  const updated = await prisma.positionAssignment.update({
-    where: { id },
-    data: {
-      status: AssignmentStatus.ENDED,
-      endDate,
-      note: data.note !== undefined ? data.note : existing.note,
-    },
-    include: {
-      person: { select: { id: true, fullName: true, phapDanh: true } },
-      position: true,
-    },
+  await prisma.user.update({
+    where: { id: linkedUser.id },
+    data: { role: syncedRole, branchId, teamId },
   });
-
-  await syncUserRoleFromAssignments(existing.personId);
-
-  await recordAuditLog({
-    userId: actor.id,
-    action: "END_POSITION",
-    entityType: "PositionAssignment",
-    entityId: updated.id,
-    details: { endDate: data.endDate },
-  });
-
-  return updated;
 }
 
 async function syncUserRoleFromAssignments(personId: string) {
@@ -449,11 +278,210 @@ async function syncUserRoleFromAssignments(personId: string) {
   if (nextRole) {
     await prisma.user.update({
       where: { id: linkedUser.id },
-      data: {
-        role: nextRole,
-        branchId: nextBranchId,
-        teamId: nextTeamId,
-      },
+      data: { role: nextRole, branchId: nextBranchId, teamId: nextTeamId },
     });
   }
+}
+
+export async function listPositions(scopeType?: PositionScope, branchId?: string) {
+  return prisma.position.findMany({
+    where: {
+      ...(scopeType ? { scopeType } : {}),
+      ...(branchId ? { OR: [{ branchId }, { branchId: null }] } : {}),
+    },
+    include: { branch: { select: { id: true, name: true } } },
+    orderBy: [{ scopeType: "asc" }, { isPrimary: "desc" }, { name: "asc" }],
+  });
+}
+
+export async function listPositionAssignments(filters: {
+  status?: AssignmentStatus;
+  branchId?: string;
+  teamId?: string;
+  personId?: string;
+}) {
+  return prisma.positionAssignment.findMany({
+    where: {
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.branchId ? { branchId: filters.branchId } : {}),
+      ...(filters.teamId ? { teamId: filters.teamId } : {}),
+      ...(filters.personId ? { personId: filters.personId } : {}),
+    },
+    include: {
+      person: {
+        select: {
+          id: true,
+          fullName: true,
+          phapDanh: true,
+          huynhTruong: { select: { id: true, code: true } },
+          doanSinh: { select: { id: true, code: true } },
+        },
+      },
+      position: true,
+      organization: { select: { id: true, name: true } },
+      branch: { select: { id: true, name: true } },
+      team: { select: { id: true, name: true } },
+    },
+    orderBy: [{ status: "asc" }, { startDate: "desc" }],
+  });
+}
+
+export async function assignPosition(
+  data: {
+    personId: string;
+    positionId: string;
+    scopeType: PositionScope;
+    organizationId?: string | null;
+    branchId?: string | null;
+    teamId?: string | null;
+    startDate: string;
+    endDate?: string | null;
+    note?: string | null;
+    replaceExisting?: boolean;
+  },
+  actor: AuthUser,
+) {
+  if (
+    !isUnitLevel(actor) &&
+    actor.role !== UserRole.DOAN_TRUONG &&
+    actor.role !== UserRole.DOAN_PHO
+  ) {
+    throw new ApiError(403, "Bạn không có quyền bổ nhiệm chức vụ (BR16).", "FORBIDDEN");
+  }
+
+  const position = await prisma.position.findUnique({ where: { id: data.positionId } });
+  if (!position) {
+    throw new ApiError(404, "Không tìm thấy chức vụ.", "NOT_FOUND");
+  }
+  if (position.scopeType !== data.scopeType) {
+    throw new ApiError(
+      400,
+      "Phạm vi bổ nhiệm không khớp với chức vụ đã chọn.",
+      "INVALID_SCOPE",
+    );
+  }
+
+  const startDate = new Date(data.startDate);
+  const endDate = data.endDate ? new Date(data.endDate) : null;
+  if (endDate && endDate < startDate) {
+    throw new ApiError(
+      400,
+      "Ngày kết thúc không được trước ngày bắt đầu (BR10).",
+      "INVALID_DATE_RANGE",
+    );
+  }
+
+  const scope = await resolveAssignmentScope(data, position.branchId, actor);
+  await validateAssigneeEligibility(
+    data.personId,
+    position.targetType,
+    data.scopeType,
+    scope.teamId,
+  );
+
+  if (position.isExclusive) {
+    await handleExclusivePositionConflicts({
+      positionId: position.id,
+      positionName: position.name,
+      scopeType: data.scopeType,
+      organizationId: scope.organizationId,
+      branchId: scope.branchId,
+      teamId: scope.teamId,
+      startDate,
+      endDate,
+      replaceExisting: data.replaceExisting,
+    });
+  }
+
+  const created = await prisma.positionAssignment.create({
+    data: {
+      personId: data.personId,
+      positionId: position.id,
+      scopeType: data.scopeType,
+      organizationId: scope.organizationId,
+      branchId: scope.branchId,
+      teamId: scope.teamId,
+      startDate,
+      endDate,
+      status: AssignmentStatus.ACTIVE,
+      note: data.note || null,
+      createdById: actor.id,
+    },
+    include: ASSIGNMENT_INCLUDE,
+  });
+
+  await syncAssignedUserRole(
+    data.personId,
+    data.scopeType,
+    position.code,
+    scope.branchId,
+    scope.teamId,
+  );
+
+  await recordAuditLog({
+    userId: actor.id,
+    action: "ASSIGN_POSITION",
+    entityType: "PositionAssignment",
+    entityId: created.id,
+    details: {
+      personId: data.personId,
+      position: position.name,
+      scopeType: data.scopeType,
+    },
+  });
+
+  return created;
+}
+
+export async function endPositionAssignment(
+  id: string,
+  data: { endDate: string; note?: string | null },
+  actor: AuthUser,
+) {
+  if (!isUnitLevel(actor) && actor.role !== UserRole.DOAN_TRUONG) {
+    throw new ApiError(403, "Bạn không có quyền miễn nhiệm chức vụ (BR16).", "FORBIDDEN");
+  }
+
+  const existing = await prisma.positionAssignment.findUnique({ where: { id } });
+  if (!existing) {
+    throw new ApiError(404, "Không tìm thấy phân công chức vụ.", "NOT_FOUND");
+  }
+
+  if (existing.branchId && !isUnitLevel(actor)) {
+    assertBranchAccess(actor, existing.branchId);
+  }
+
+  const endDate = new Date(data.endDate);
+  if (endDate < existing.startDate) {
+    throw new ApiError(
+      400,
+      "Ngày kết thúc không được trước ngày bắt đầu (BR10).",
+      "INVALID_DATE_RANGE",
+    );
+  }
+
+  const updated = await prisma.positionAssignment.update({
+    where: { id },
+    data: {
+      status: AssignmentStatus.ENDED,
+      endDate,
+      note: data.note !== undefined ? data.note : existing.note,
+    },
+    include: {
+      person: { select: { id: true, fullName: true, phapDanh: true } },
+      position: true,
+    },
+  });
+
+  await syncUserRoleFromAssignments(existing.personId);
+
+  await recordAuditLog({
+    userId: actor.id,
+    action: "END_POSITION",
+    entityType: "PositionAssignment",
+    entityId: updated.id,
+    details: { endDate: data.endDate },
+  });
+
+  return updated;
 }

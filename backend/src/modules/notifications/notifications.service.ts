@@ -19,6 +19,22 @@ function formatActivityTime(date: Date): string {
   }).format(date);
 }
 
+function formatActivityNotificationText(activity: ActivityNotificationTarget) {
+  const scopeLabel =
+    activity.scopeType === ActivityScope.UNIT
+      ? "Toàn đơn vị"
+      : activity.scopeType === ActivityScope.TEAM && activity.team?.name
+        ? activity.team.name
+        : activity.branch?.name ?? "Ngành/Đội";
+
+  const timeText = formatActivityTime(activity.startTime);
+  const locationText = activity.location ? ` tại ${activity.location}` : "";
+  return {
+    title: `Hoạt động mới: ${activity.title}`,
+    message: `${scopeLabel} · ${timeText}${locationText}`,
+  };
+}
+
 export interface ActivityNotificationTarget {
   id: string;
   title: string;
@@ -46,14 +62,12 @@ export function buildActivityRecipientWhere(
   const scopeFilters: Prisma.UserWhereInput[] = [];
 
   if (activity.scopeType === ActivityScope.UNIT) {
-    // All active users belong to the unit
     return {
       isActive: true,
       ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
     };
   }
 
-  // Unit-level leaders see all branch/team activities
   scopeFilters.push({ role: { in: UNIT_LEVEL_ROLES } });
 
   if (activity.scopeType === ActivityScope.BRANCH && activity.branchId) {
@@ -93,17 +107,7 @@ export async function notifyUsersForNewActivity(
 
   if (recipients.length === 0) return 0;
 
-  const scopeLabel =
-    activity.scopeType === ActivityScope.UNIT
-      ? "Toàn đơn vị"
-      : activity.scopeType === ActivityScope.TEAM && activity.team?.name
-        ? activity.team.name
-        : activity.branch?.name ?? "Ngành/Đội";
-
-  const timeText = formatActivityTime(activity.startTime);
-  const locationText = activity.location ? ` tại ${activity.location}` : "";
-  const title = `Hoạt động mới: ${activity.title}`;
-  const message = `${scopeLabel} · ${timeText}${locationText}`;
+  const { title, message } = formatActivityNotificationText(activity);
 
   const result = await prisma.notification.createMany({
     data: recipients.map((r) => ({

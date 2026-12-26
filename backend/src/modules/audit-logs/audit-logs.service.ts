@@ -3,10 +3,19 @@ import { ApiError } from "@/common/filters/api-error";
 
 export interface AuditLogFilterOptions {
   limit?: number;
+  page?: number;
   date?: string;
   from?: string;
   to?: string;
   action?: string;
+}
+
+export interface AuditLogListResult {
+  items: Awaited<ReturnType<typeof prisma.auditLog.findMany>>;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,28 +63,41 @@ export function buildAuditLogWhere(options: AuditLogFilterOptions = {}) {
 
 export async function listAuditLogs(
   limitOrOptions: number | AuditLogFilterOptions = 50,
-) {
+): Promise<AuditLogListResult> {
   const options: AuditLogFilterOptions =
     typeof limitOrOptions === "number"
       ? { limit: limitOrOptions }
       : limitOrOptions;
 
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+  const limit = Math.min(Math.max(Math.trunc(options.limit ?? 50) || 50, 1), 200);
+  const page = Math.max(Math.trunc(options.page ?? 1) || 1, 1);
   const where = buildAuditLogWhere(options);
 
-  return prisma.auditLog.findMany({
-    where,
-    take: limit,
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
-          fullName: true,
-          role: true,
+  const [items, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      take: limit,
+      skip: (page - 1) * limit,
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            role: true,
+          },
         },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return {
+    items,
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
 }

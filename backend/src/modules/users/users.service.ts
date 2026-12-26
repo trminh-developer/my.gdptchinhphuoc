@@ -5,19 +5,49 @@ import { ApiError } from "@/common/filters/api-error";
 import { AuthUser } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
 import { resolveUpdatedUsername } from "@/common/utils/username";
+import { DEFAULT_MEMBER_PASSWORD } from "@/modules/persons/persons.service";
+
+const USER_PUBLIC_SELECT = {
+  id: true,
+  username: true,
+  fullName: true,
+  avatarUrl: true,
+  role: true,
+  branchId: true,
+  teamId: true,
+  isActive: true,
+} as const;
+
+async function findUserOrThrow(id: string) {
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) {
+    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
+  }
+  return existing;
+}
+
+function assertAdminTargetMutable(
+  target: { id: string; role: UserRole },
+  actor: AuthUser,
+  forbidSelfMessage?: string,
+) {
+  if (target.id === actor.id && forbidSelfMessage) {
+    throw new ApiError(403, forbidSelfMessage, "FORBIDDEN");
+  }
+  if (target.role === UserRole.ADMIN && target.id !== actor.id) {
+    throw new ApiError(
+      403,
+      "Không thể thao tác trên tài khoản Quản trị viên khác.",
+      "FORBIDDEN",
+    );
+  }
+}
 
 export async function listUsers() {
   return prisma.user.findMany({
     select: {
-      id: true,
-      username: true,
-      fullName: true,
-      avatarUrl: true,
-      role: true,
-      branchId: true,
-      teamId: true,
+      ...USER_PUBLIC_SELECT,
       personId: true,
-      isActive: true,
       createdAt: true,
       branch: { select: { id: true, name: true } },
       team: { select: { id: true, name: true } },
@@ -59,14 +89,7 @@ export async function createUser(
       isActive: data.isActive ?? true,
     },
     select: {
-      id: true,
-      username: true,
-      fullName: true,
-      avatarUrl: true,
-      role: true,
-      branchId: true,
-      teamId: true,
-      isActive: true,
+      ...USER_PUBLIC_SELECT,
       createdAt: true,
     },
   });
@@ -94,23 +117,26 @@ export async function updateUser(
   },
   actor: AuthUser,
 ) {
-  const existing = await prisma.user.findUnique({ where: { id } });
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
-  }
+  const existing = await findUserOrThrow(id);
 
   if (existing.id === actor.id) {
     if (data.isActive === false) {
-      throw new ApiError(403, "Không thể tự khóa tài khoản Quản trị viên đang đăng nhập.", "FORBIDDEN");
+      throw new ApiError(
+        403,
+        "Không thể tự khóa tài khoản Quản trị viên đang đăng nhập.",
+        "FORBIDDEN",
+      );
     }
     if (data.role && data.role !== UserRole.ADMIN) {
-      throw new ApiError(403, "Không thể tự hạ quyền tài khoản Quản trị viên đang đăng nhập.", "FORBIDDEN");
+      throw new ApiError(
+        403,
+        "Không thể tự hạ quyền tài khoản Quản trị viên đang đăng nhập.",
+        "FORBIDDEN",
+      );
     }
   }
 
-  if (existing.role === UserRole.ADMIN && existing.id !== actor.id) {
-    throw new ApiError(403, "Không thể khóa hoặc chỉnh sửa tài khoản Quản trị viên khác.", "FORBIDDEN");
-  }
+  assertAdminTargetMutable(existing, actor);
 
   const trimmedName = data.fullName?.trim();
   const nextUsername = await resolveUpdatedUsername({
@@ -136,16 +162,7 @@ export async function updateUser(
   const updated = await prisma.user.update({
     where: { id },
     data: updateData,
-    select: {
-      id: true,
-      username: true,
-      fullName: true,
-      avatarUrl: true,
-      role: true,
-      branchId: true,
-      teamId: true,
-      isActive: true,
-    },
+    select: USER_PUBLIC_SELECT,
   });
 
   await recordAuditLog({
@@ -160,14 +177,12 @@ export async function updateUser(
 }
 
 export async function deleteUser(id: string, actor: AuthUser) {
-  const existing = await prisma.user.findUnique({ where: { id } });
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
-  }
-
-  if (existing.id === actor.id) {
-    throw new ApiError(403, "Không thể tự xóa tài khoản Quản trị viên đang đăng nhập.", "FORBIDDEN");
-  }
+  const existing = await findUserOrThrow(id);
+  assertAdminTargetMutable(
+    existing,
+    actor,
+    "Không thể tự xóa tài khoản Quản trị viên đang đăng nhập.",
+  );
 
   if (existing.role === UserRole.ADMIN) {
     throw new ApiError(403, "Không thể xóa tài khoản Quản trị viên.", "FORBIDDEN");
@@ -193,10 +208,7 @@ export async function deleteUser(id: string, actor: AuthUser) {
 }
 
 export async function resetUserPassword(id: string, actor: AuthUser) {
-  const existing = await prisma.user.findUnique({ where: { id } });
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
-  }
+  const existing = await findUserOrThrow(id);
 
   if (existing.id === actor.id || existing.role === UserRole.ADMIN) {
     throw new ApiError(
@@ -206,7 +218,7 @@ export async function resetUserPassword(id: string, actor: AuthUser) {
     );
   }
 
-  const passwordHash = await bcrypt.hash("123456", 10);
+  const passwordHash = await bcrypt.hash(DEFAULT_MEMBER_PASSWORD, 10);
   await prisma.user.update({
     where: { id },
     data: { passwordHash },
@@ -220,7 +232,10 @@ export async function resetUserPassword(id: string, actor: AuthUser) {
     details: { username: existing.username },
   });
 
-  return { reset: true, message: "Đã đặt lại mật khẩu về mặc định 123456." };
+  return {
+    reset: true,
+    message: `Đã đặt lại mật khẩu về mặc định ${DEFAULT_MEMBER_PASSWORD}.`,
+  };
 }
 
 export async function removeUserAvatar(
@@ -228,28 +243,8 @@ export async function removeUserAvatar(
   reason: string,
   actor: AuthUser,
 ) {
-  const existing = await prisma.user.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      username: true,
-      fullName: true,
-      role: true,
-      avatarUrl: true,
-    },
-  });
-
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
-  }
-
-  if (existing.role === UserRole.ADMIN && existing.id !== actor.id) {
-    throw new ApiError(
-      403,
-      "Không thể xóa ảnh đại diện của Quản trị viên khác.",
-      "FORBIDDEN",
-    );
-  }
+  const existing = await findUserOrThrow(id);
+  assertAdminTargetMutable(existing, actor);
 
   if (!existing.avatarUrl) {
     throw new ApiError(400, "Tài khoản này chưa có ảnh đại diện.", "NO_AVATAR");

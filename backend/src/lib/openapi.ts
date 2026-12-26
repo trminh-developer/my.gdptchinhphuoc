@@ -603,8 +603,13 @@ export const openApiSpec = {
         summary: "Nhật ký thao tác hệ thống",
         parameters: [
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 200, default: 50 } },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "date", in: "query", schema: { type: "string", format: "date" } },
+          { name: "from", in: "query", schema: { type: "string", format: "date" } },
+          { name: "to", in: "query", schema: { type: "string", format: "date" } },
+          { name: "action", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Danh sách audit logs" } },
+        responses: { "200": { description: "Danh sách audit logs kèm tổng số bản ghi và phân trang" } },
       },
     },
     "/api/v1/reports": {

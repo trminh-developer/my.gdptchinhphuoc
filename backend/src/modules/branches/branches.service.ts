@@ -4,6 +4,54 @@ import { ApiError } from "@/common/filters/api-error";
 import { AuthUser, requireRoles } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
 
+const BRANCH_MANAGER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.GIA_TRUONG,
+  UserRole.BAN_THUONG_VU,
+];
+
+async function assertUniqueBranchCode(code: string) {
+  const existing = await prisma.branch.findUnique({ where: { code } });
+  if (existing) {
+    throw new ApiError(409, `Mã ngành "${code}" đã tồn tại.`, "DUPLICATE_CODE");
+  }
+}
+
+async function loadDeletableBranchOrThrow(id: string) {
+  const existing = await prisma.branch.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          teams: true,
+          currentDoanSinhs: true,
+          huynhTruongs: true,
+          membershipHistories: true,
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    throw new ApiError(404, "Không tìm thấy ngành.", "NOT_FOUND");
+  }
+
+  if (
+    existing._count.teams > 0 ||
+    existing._count.currentDoanSinhs > 0 ||
+    existing._count.huynhTruongs > 0 ||
+    existing._count.membershipHistories > 0
+  ) {
+    throw new ApiError(
+      409,
+      "Không thể xóa ngành đang có đội, Đoàn sinh, Huynh trưởng hoặc lịch sử sinh hoạt trực thuộc.",
+      "HAS_RELATIONS",
+    );
+  }
+
+  return existing;
+}
+
 export async function listBranches() {
   return prisma.branch.findMany({
     orderBy: { displayOrder: "asc" },
@@ -74,13 +122,10 @@ export async function createBranch(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, BRANCH_MANAGER_ROLES);
 
   const code = data.code.trim().toUpperCase();
-  const existing = await prisma.branch.findUnique({ where: { code } });
-  if (existing) {
-    throw new ApiError(409, `Mã ngành "${code}" đã tồn tại.`, "DUPLICATE_CODE");
-  }
+  await assertUniqueBranchCode(code);
 
   const org = await prisma.organization.findFirst();
   if (!org) {
@@ -122,7 +167,7 @@ export async function updateBranch(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, BRANCH_MANAGER_ROLES);
 
   const existing = await prisma.branch.findUnique({ where: { id } });
   if (!existing) {
@@ -131,10 +176,7 @@ export async function updateBranch(
 
   const newCode = data.code?.trim().toUpperCase();
   if (newCode && newCode !== existing.code) {
-    const dup = await prisma.branch.findUnique({ where: { code: newCode } });
-    if (dup) {
-      throw new ApiError(409, `Mã ngành "${newCode}" đã tồn tại.`, "DUPLICATE_CODE");
-    }
+    await assertUniqueBranchCode(newCode);
   }
 
   const updated = await prisma.branch.update({
@@ -161,38 +203,9 @@ export async function updateBranch(
 }
 
 export async function deleteBranch(id: string, actor: AuthUser) {
-  requireRoles(actor, [UserRole.ADMIN, UserRole.GIA_TRUONG, UserRole.BAN_THUONG_VU]);
+  requireRoles(actor, BRANCH_MANAGER_ROLES);
 
-  const existing = await prisma.branch.findUnique({
-    where: { id },
-    include: {
-      _count: {
-        select: {
-          teams: true,
-          currentDoanSinhs: true,
-          huynhTruongs: true,
-          membershipHistories: true,
-        },
-      },
-    },
-  });
-
-  if (!existing) {
-    throw new ApiError(404, "Không tìm thấy ngành.", "NOT_FOUND");
-  }
-
-  if (
-    existing._count.teams > 0 ||
-    existing._count.currentDoanSinhs > 0 ||
-    existing._count.huynhTruongs > 0 ||
-    existing._count.membershipHistories > 0
-  ) {
-    throw new ApiError(
-      409,
-      "Không thể xóa ngành đang có đội, Đoàn sinh, Huynh trưởng hoặc lịch sử sinh hoạt trực thuộc.",
-      "HAS_RELATIONS",
-    );
-  }
+  const existing = await loadDeletableBranchOrThrow(id);
 
   await prisma.$transaction(async (tx) => {
     await tx.position.updateMany({ where: { branchId: id }, data: { branchId: null } });

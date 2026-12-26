@@ -1,10 +1,8 @@
 import { prisma } from "@/lib/prisma";
 
-/**
- * Build a base username from a Vietnamese full name:
- * first name + initials of surname and middle names (e.g. "Trần Đức Minh" -> "minhtd").
- */
-export function buildBaseUsername(fullName: string, fallbackCode?: string): string {
+type UserFindClient = { user: { findMany: typeof prisma.user.findMany } };
+
+function normalizeVietnameseWords(fullName: string): string[] {
   const normalized = fullName
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -12,8 +10,41 @@ export function buildBaseUsername(fullName: string, fallbackCode?: string): stri
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
     .trim();
+  return normalized.split(/\s+/).filter(Boolean);
+}
 
-  const parts = normalized.split(/\s+/).filter(Boolean);
+async function fetchTakenUsernames(
+  base: string,
+  excludeUserId: string | undefined,
+  client: UserFindClient,
+): Promise<Set<string>> {
+  const existing = await client.user.findMany({
+    where: {
+      username: { startsWith: base },
+      ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+    },
+    select: { username: true },
+  });
+  return new Set(existing.map((u) => u.username.toLowerCase()));
+}
+
+function pickAvailableUsername(base: string, taken: Set<string>): string {
+  if (!taken.has(base)) {
+    return base;
+  }
+  let suffix = 2;
+  while (taken.has(`${base}${suffix}`)) {
+    suffix += 1;
+  }
+  return `${base}${suffix}`;
+}
+
+/**
+ * Build a base username from a Vietnamese full name:
+ * first name + initials of surname and middle names (e.g. "Trần Đức Minh" -> "minhtd").
+ */
+export function buildBaseUsername(fullName: string, fallbackCode?: string): string {
+  const parts = normalizeVietnameseWords(fullName);
   if (parts.length === 0) {
     return (fallbackCode || "user").trim().toLowerCase();
   }
@@ -35,29 +66,16 @@ export async function generateUniqueUsername(
   fallbackCode?: string,
   options?: {
     excludeUserId?: string;
-    db?: { user: { findMany: typeof prisma.user.findMany } };
+    db?: UserFindClient;
   },
 ): Promise<string> {
   const base = buildBaseUsername(fullName, fallbackCode);
-  const client = options?.db ?? prisma;
-  const existing = await client.user.findMany({
-    where: {
-      username: { startsWith: base },
-      ...(options?.excludeUserId ? { id: { not: options.excludeUserId } } : {}),
-    },
-    select: { username: true },
-  });
-
-  const taken = new Set(existing.map((u) => u.username.toLowerCase()));
-  if (!taken.has(base)) {
-    return base;
-  }
-
-  let suffix = 2;
-  while (taken.has(`${base}${suffix}`)) {
-    suffix += 1;
-  }
-  return `${base}${suffix}`;
+  const taken = await fetchTakenUsernames(
+    base,
+    options?.excludeUserId,
+    options?.db ?? prisma,
+  );
+  return pickAvailableUsername(base, taken);
 }
 
 /**
@@ -71,7 +89,7 @@ export async function resolveUpdatedUsername(params: {
   nextFullName?: string;
   fallbackCode?: string;
   userId: string;
-  db?: { user: { findMany: typeof prisma.user.findMany } };
+  db?: UserFindClient;
 }): Promise<string | undefined> {
   const trimmedName = params.nextFullName?.trim();
   if (!trimmedName || params.currentUsername === "admin") {

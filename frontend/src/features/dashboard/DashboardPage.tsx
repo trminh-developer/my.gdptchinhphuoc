@@ -31,7 +31,7 @@ export function DashboardPage() {
       .then(([rep, acts, logs]) => {
         setReports(rep);
         setActivities(acts.slice(0, 5));
-        setAuditLogs(logs);
+        setAuditLogs(logs.items);
       })
       .finally(() => setLoading(false));
   }, []);

@@ -1,4 +1,9 @@
-import { AssignmentStatus, PositionScope, TransferType, UserRole } from "@prisma/client";
+import {
+  AssignmentStatus,
+  PositionScope,
+  TransferType,
+  UserRole,
+} from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import {
@@ -7,6 +12,95 @@ import {
   isUnitLevel,
 } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
+
+async function loadDoanSinhForTransfer(doanSinhId: string, actor: AuthUser) {
+  const ds = await prisma.doanSinh.findUnique({
+    where: { id: doanSinhId },
+    include: { person: true },
+  });
+  if (!ds) {
+    throw new ApiError(404, "Không tìm thấy Đoàn sinh.", "NOT_FOUND");
+  }
+  assertBranchAccess(actor, ds.currentBranchId);
+  return ds;
+}
+
+async function executeMembershipTransfer(params: {
+  doanSinhId: string;
+  personId: string;
+  targetBranchId: string;
+  targetTeamId: string;
+  transferType: TransferType;
+  transferDate: Date;
+  reason: string;
+  positionEndNote: string;
+  auditAction: "TRANSFER_TEAM" | "TRANSFER_BRANCH";
+  auditDetails: Record<string, unknown>;
+  actorId: string;
+}) {
+  const result = await prisma.$transaction(async (tx) => {
+    // BR14: Preserve history by closing the current record instead of deleting
+    await tx.membershipHistory.updateMany({
+      where: { doanSinhId: params.doanSinhId, isCurrent: true },
+      data: { isCurrent: false, endDate: params.transferDate },
+    });
+
+    const newHistory = await tx.membershipHistory.create({
+      data: {
+        doanSinhId: params.doanSinhId,
+        branchId: params.targetBranchId,
+        teamId: params.targetTeamId,
+        startDate: params.transferDate,
+        transferType: params.transferType,
+        reason: params.reason,
+        isCurrent: true,
+        createdById: params.actorId,
+      },
+      include: {
+        branch: { select: { id: true, name: true } },
+        team: { select: { id: true, name: true } },
+      },
+    });
+
+    await tx.doanSinh.update({
+      where: { id: params.doanSinhId },
+      data: {
+        currentBranchId: params.targetBranchId,
+        currentTeamId: params.targetTeamId,
+      },
+    });
+
+    await tx.positionAssignment.updateMany({
+      where: {
+        personId: params.personId,
+        scopeType: PositionScope.TEAM,
+        status: AssignmentStatus.ACTIVE,
+      },
+      data: {
+        status: AssignmentStatus.ENDED,
+        endDate: params.transferDate,
+        note: params.positionEndNote,
+      },
+    });
+
+    await tx.user.updateMany({
+      where: { personId: params.personId },
+      data: { branchId: params.targetBranchId, teamId: params.targetTeamId },
+    });
+
+    return newHistory;
+  });
+
+  await recordAuditLog({
+    userId: params.actorId,
+    action: params.auditAction,
+    entityType: "DoanSinh",
+    entityId: params.doanSinhId,
+    details: params.auditDetails,
+  });
+
+  return result;
+}
 
 export async function listMembershipHistories(
   doanSinhId?: string,
@@ -41,15 +135,7 @@ export async function transferTeam(
   },
   actor: AuthUser,
 ) {
-  const ds = await prisma.doanSinh.findUnique({
-    where: { id: data.doanSinhId },
-    include: { person: true },
-  });
-  if (!ds) {
-    throw new ApiError(404, "Không tìm thấy Đoàn sinh.", "NOT_FOUND");
-  }
-
-  assertBranchAccess(actor, ds.currentBranchId);
+  const ds = await loadDoanSinhForTransfer(data.doanSinhId, actor);
 
   const newTeam = await prisma.team.findUnique({
     where: { id: data.newTeamId },
@@ -71,75 +157,24 @@ export async function transferTeam(
     throw new ApiError(400, "Đoàn sinh hiện đã thuộc đội này.", "SAME_TEAM");
   }
 
-  const transferDate = data.transferDate
-    ? new Date(data.transferDate)
-    : new Date();
-
-  const result = await prisma.$transaction(async (tx) => {
-    // End old membership history (BR14: preserve history)
-    await tx.membershipHistory.updateMany({
-      where: { doanSinhId: ds.id, isCurrent: true },
-      data: { isCurrent: false, endDate: transferDate },
-    });
-
-    const newHistory = await tx.membershipHistory.create({
-      data: {
-        doanSinhId: ds.id,
-        branchId: ds.currentBranchId,
-        teamId: newTeam.id,
-        startDate: transferDate,
-        transferType: TransferType.TEAM_TRANSFER,
-        reason: data.reason || "Điều chuyển đội trong ngành",
-        isCurrent: true,
-        createdById: actor.id,
-      },
-      include: {
-        branch: { select: { id: true, name: true } },
-        team: { select: { id: true, name: true } },
-      },
-    });
-
-    await tx.doanSinh.update({
-      where: { id: ds.id },
-      data: { currentTeamId: newTeam.id },
-    });
-
-    // End active TEAM position assignments in the old team
-    await tx.positionAssignment.updateMany({
-      where: {
-        personId: ds.personId,
-        scopeType: PositionScope.TEAM,
-        status: AssignmentStatus.ACTIVE,
-      },
-      data: {
-        status: AssignmentStatus.ENDED,
-        endDate: transferDate,
-        note: data.reason || "Kết thúc do chuyển đội",
-      },
-    });
-
-    // Sync linked User teamId
-    await tx.user.updateMany({
-      where: { personId: ds.personId },
-      data: { teamId: newTeam.id },
-    });
-
-    return newHistory;
-  });
-
-  await recordAuditLog({
-    userId: actor.id,
-    action: "TRANSFER_TEAM",
-    entityType: "DoanSinh",
-    entityId: ds.id,
-    details: {
+  const transferDate = data.transferDate ? new Date(data.transferDate) : new Date();
+  return executeMembershipTransfer({
+    doanSinhId: ds.id,
+    personId: ds.personId,
+    targetBranchId: ds.currentBranchId,
+    targetTeamId: newTeam.id,
+    transferType: TransferType.TEAM_TRANSFER,
+    transferDate,
+    reason: data.reason || "Điều chuyển đội trong ngành",
+    positionEndNote: data.reason || "Kết thúc do chuyển đội",
+    auditAction: "TRANSFER_TEAM",
+    auditDetails: {
       oldTeamId: ds.currentTeamId,
       newTeamId: newTeam.id,
       reason: data.reason,
     },
+    actorId: actor.id,
   });
-
-  return result;
 }
 
 export async function transferBranch(
@@ -164,15 +199,7 @@ export async function transferBranch(
     );
   }
 
-  const ds = await prisma.doanSinh.findUnique({
-    where: { id: data.doanSinhId },
-    include: { person: true },
-  });
-  if (!ds) {
-    throw new ApiError(404, "Không tìm thấy Đoàn sinh.", "NOT_FOUND");
-  }
-
-  assertBranchAccess(actor, ds.currentBranchId);
+  const ds = await loadDoanSinhForTransfer(data.doanSinhId, actor);
 
   const newBranch = await prisma.branch.findUnique({
     where: { id: data.newBranchId },
@@ -201,77 +228,23 @@ export async function transferBranch(
     );
   }
 
-  const transferDate = data.transferDate
-    ? new Date(data.transferDate)
-    : new Date();
-
-  const result = await prisma.$transaction(async (tx) => {
-    // BR14: End old history without deleting
-    await tx.membershipHistory.updateMany({
-      where: { doanSinhId: ds.id, isCurrent: true },
-      data: { isCurrent: false, endDate: transferDate },
-    });
-
-    const newHistory = await tx.membershipHistory.create({
-      data: {
-        doanSinhId: ds.id,
-        branchId: newBranch.id,
-        teamId: newTeam.id,
-        startDate: transferDate,
-        transferType: TransferType.BRANCH_TRANSFER,
-        reason: data.reason || "Chuyển ngành sinh hoạt",
-        isCurrent: true,
-        createdById: actor.id,
-      },
-      include: {
-        branch: { select: { id: true, name: true } },
-        team: { select: { id: true, name: true } },
-      },
-    });
-
-    await tx.doanSinh.update({
-      where: { id: ds.id },
-      data: {
-        currentBranchId: newBranch.id,
-        currentTeamId: newTeam.id,
-      },
-    });
-
-    // End active TEAM position assignments in the old branch/team
-    await tx.positionAssignment.updateMany({
-      where: {
-        personId: ds.personId,
-        scopeType: PositionScope.TEAM,
-        status: AssignmentStatus.ACTIVE,
-      },
-      data: {
-        status: AssignmentStatus.ENDED,
-        endDate: transferDate,
-        note: data.reason || "Kết thúc do chuyển ngành",
-      },
-    });
-
-    // Sync linked User branchId & teamId
-    await tx.user.updateMany({
-      where: { personId: ds.personId },
-      data: { branchId: newBranch.id, teamId: newTeam.id },
-    });
-
-    return newHistory;
-  });
-
-  await recordAuditLog({
-    userId: actor.id,
-    action: "TRANSFER_BRANCH",
-    entityType: "DoanSinh",
-    entityId: ds.id,
-    details: {
+  const transferDate = data.transferDate ? new Date(data.transferDate) : new Date();
+  return executeMembershipTransfer({
+    doanSinhId: ds.id,
+    personId: ds.personId,
+    targetBranchId: newBranch.id,
+    targetTeamId: newTeam.id,
+    transferType: TransferType.BRANCH_TRANSFER,
+    transferDate,
+    reason: data.reason || "Chuyển ngành sinh hoạt",
+    positionEndNote: data.reason || "Kết thúc do chuyển ngành",
+    auditAction: "TRANSFER_BRANCH",
+    auditDetails: {
       oldBranchId: ds.currentBranchId,
       newBranchId: newBranch.id,
       newTeamId: newTeam.id,
       reason: data.reason,
     },
+    actorId: actor.id,
   });
-
-  return result;
 }

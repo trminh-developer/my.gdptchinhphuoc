@@ -4,6 +4,7 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { Modal } from "../../components/ui/Modal";
+import { Avatar } from "../../components/ui/Avatar";
 import { api } from "../../services/api";
 import { getSession, setSession } from "../../utils/storage";
 
@@ -596,21 +597,33 @@ export function DoanSinhPage() {
       >
         {viewingItem && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="p-3 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Mã Đoàn sinh</p>
-                <p className="font-mono font-semibold text-[#1E293B] mt-0.5">
-                  {viewingItem.code}
+            <div className="flex items-center gap-4 p-3.5 rounded-xl bg-[#F4F8F6] border border-[#E2E8F0]">
+              <Avatar
+                src={viewingItem.person?.user?.avatarUrl}
+                name={viewingItem.person?.fullName}
+                sizeClassName="w-16 h-16"
+                textClassName="text-lg"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-base text-[#1E293B] truncate">
+                  {viewingItem.person?.fullName || "—"}
                 </p>
-              </div>
-              <div className="p-3 rounded-lg bg-[#F4F8F6] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Trạng thái</p>
-                <div className="mt-1">
+                {viewingItem.person?.phapDanh && (
+                  <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                    Pháp danh: {viewingItem.person.phapDanh}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span className="text-xs font-mono font-semibold text-[#1E293B] bg-white px-2 py-0.5 rounded border border-[#E2E8F0]">
+                    {viewingItem.code}
+                  </span>
                   <Badge variant={viewingItem.status === "ACTIVE" ? "success" : "warning"}>
                     {STATUS_LABEL[viewingItem.status] || viewingItem.status}
                   </Badge>
                 </div>
               </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div>
                 <p className="text-xs text-[#64748B]">Họ và tên</p>
                 <p className="font-semibold text-[#1E293B] mt-0.5">

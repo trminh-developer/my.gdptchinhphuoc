@@ -7,7 +7,7 @@ import {
   getDbEnvVarName,
   getDbProviderSafe,
   type DbProvider,
-} from "@/lib/db-provider";
+} from "@/config/db-provider";
 import { DatabaseConfigError } from "@/config/env";
 
 export class ApiError extends Error {
@@ -61,107 +61,97 @@ function getConnectionHint(provider: DbProvider): string {
   return "Kiểm tra PostgreSQL/Docker (localhost:5432, lệnh: docker compose up -d) hoặc DATABASE_URL trên Vercel/Supabase.";
 }
 
-/**
- * Classifies Prisma / DB errors across BOTH @prisma/client (PostgreSQL)
- * and node_modules/.prisma/mysql-client (MySQL) without relying solely on instanceof.
- */
-export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
-  const provider = getDbProviderSafe();
-  const dbLabel = getDbDisplayName(provider);
-  const envName = getDbEnvVarName(provider);
-  const { name, code, message } = getErrorMeta(error);
-
-  const isKnown =
-    error instanceof Prisma.PrismaClientKnownRequestError ||
-    (name === "PrismaClientKnownRequestError" && Boolean(code));
-  const isInit =
-    error instanceof Prisma.PrismaClientInitializationError ||
-    name === "PrismaClientInitializationError";
-  const isUnknown =
-    error instanceof Prisma.PrismaClientUnknownRequestError ||
-    name === "PrismaClientUnknownRequestError";
-  const isRustPanic =
-    error instanceof Prisma.PrismaClientRustPanicError ||
-    name === "PrismaClientRustPanicError";
-
-  if (
+function isDatabaseConfigFailure(
+  error: unknown,
+  name: string,
+  message: string,
+): boolean {
+  return (
     error instanceof DatabaseConfigError ||
     name === "DatabaseConfigError" ||
     message.includes("Chưa tìm thấy MySQL Prisma Client") ||
     message.includes("MYSQL_DATABASE_URL") ||
     message.includes("DB_PROVIDER không hợp lệ")
-  ) {
+  );
+}
+
+function classifyKnownPrismaCode(
+  code: string,
+  provider: DbProvider,
+  dbLabel: string,
+  envName: string,
+): DbErrorInfo | null {
+  if (code === "P2002") {
     return {
-      status: 500,
-      code: "DATABASE_CONFIG_ERROR",
-      provider: error instanceof DatabaseConfigError ? error.provider : provider,
-      message,
+      status: 409,
+      code: "DUPLICATE_ENTRY",
+      provider,
+      dbCode: code,
+      message: "Dữ liệu đã tồn tại (trùng mã hoặc khóa duy nhất).",
     };
   }
-
-  if (isKnown && code) {
-    if (code === "P2002") {
-      return {
-        status: 409,
-        code: "DUPLICATE_ENTRY",
-        provider,
-        dbCode: code,
-        message: "Dữ liệu đã tồn tại (trùng mã hoặc khóa duy nhất).",
-      };
-    }
-    if (code === "P2025") {
-      return {
-        status: 404,
-        code: "NOT_FOUND",
-        provider,
-        dbCode: code,
-        message: "Không tìm thấy bản ghi yêu cầu.",
-      };
-    }
-    if (code === "P2003") {
-      return {
-        status: 409,
-        code: "FOREIGN_KEY_CONSTRAINT",
-        provider,
-        dbCode: code,
-        message: "Không thể thao tác vì dữ liệu đang được liên kết ở bảng khác.",
-      };
-    }
-    if (DB_SCHEMA_CODES.has(code)) {
-      return {
-        status: 500,
-        code: "DATABASE_SCHEMA_MISMATCH",
-        provider,
-        dbCode: code,
-        message: `Cấu trúc bảng/cột trên ${dbLabel} chưa khớp với Prisma schema (${code}).`,
-        hint:
-          provider === "mysql"
-            ? "Kiểm tra schema.mysql.prisma hoặc chạy: npm run db:mysql:push"
-            : "Kiểm tra schema.prisma hoặc chạy: npm run db:push",
-      };
-    }
-    if (DB_AUTH_CODES.has(code)) {
-      return {
-        status: 503,
-        code: "DATABASE_AUTH_FAILED",
-        provider,
-        dbCode: code,
-        message: `Xác thực thất bại khi kết nối ${dbLabel} (${code}).`,
-        hint: `Kiểm tra user/password trong ${envName}.`,
-      };
-    }
-    if (DB_UNAVAILABLE_CODES.has(code)) {
-      return {
-        status: 503,
-        code: "DATABASE_UNAVAILABLE",
-        provider,
-        dbCode: code,
-        message: `Không thể kết nối tới ${dbLabel} (${code}).`,
-        hint: getConnectionHint(provider),
-      };
-    }
+  if (code === "P2025") {
+    return {
+      status: 404,
+      code: "NOT_FOUND",
+      provider,
+      dbCode: code,
+      message: "Không tìm thấy bản ghi yêu cầu.",
+    };
   }
+  if (code === "P2003") {
+    return {
+      status: 409,
+      code: "FOREIGN_KEY_CONSTRAINT",
+      provider,
+      dbCode: code,
+      message: "Không thể thao tác vì dữ liệu đang được liên kết ở bảng khác.",
+    };
+  }
+  if (DB_SCHEMA_CODES.has(code)) {
+    return {
+      status: 500,
+      code: "DATABASE_SCHEMA_MISMATCH",
+      provider,
+      dbCode: code,
+      message: `Cấu trúc bảng/cột trên ${dbLabel} chưa khớp với Prisma schema (${code}).`,
+      hint:
+        provider === "mysql"
+          ? "Kiểm tra schema.mysql.prisma hoặc chạy: npm run db:mysql:push"
+          : "Kiểm tra schema.prisma hoặc chạy: npm run db:push",
+    };
+  }
+  if (DB_AUTH_CODES.has(code)) {
+    return {
+      status: 503,
+      code: "DATABASE_AUTH_FAILED",
+      provider,
+      dbCode: code,
+      message: `Xác thực thất bại khi kết nối ${dbLabel} (${code}).`,
+      hint: `Kiểm tra user/password trong ${envName}.`,
+    };
+  }
+  if (DB_UNAVAILABLE_CODES.has(code)) {
+    return {
+      status: 503,
+      code: "DATABASE_UNAVAILABLE",
+      provider,
+      dbCode: code,
+      message: `Không thể kết nối tới ${dbLabel} (${code}).`,
+      hint: getConnectionHint(provider),
+    };
+  }
+  return null;
+}
 
+function classifyPrismaRuntimeError(
+  error: unknown,
+  name: string,
+  code: string | undefined,
+  message: string,
+  provider: DbProvider,
+  dbLabel: string,
+): DbErrorInfo | null {
   if (message.includes("prepared statement") || message.includes("42P05")) {
     return {
       status: 503,
@@ -172,8 +162,10 @@ export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
       hint: "Nếu dùng Supabase Transaction Pooler (port 6543), thêm ?pgbouncer=true vào DATABASE_URL.",
     };
   }
-
-  if (isInit) {
+  if (
+    error instanceof Prisma.PrismaClientInitializationError ||
+    name === "PrismaClientInitializationError"
+  ) {
     return {
       status: 503,
       code: "DATABASE_UNAVAILABLE",
@@ -183,8 +175,10 @@ export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
       hint: getConnectionHint(provider),
     };
   }
-
-  if (isUnknown) {
+  if (
+    error instanceof Prisma.PrismaClientUnknownRequestError ||
+    name === "PrismaClientUnknownRequestError"
+  ) {
     return {
       status: 503,
       code: "DATABASE_UNKNOWN_ERROR",
@@ -194,8 +188,10 @@ export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
       hint: getConnectionHint(provider),
     };
   }
-
-  if (isRustPanic) {
+  if (
+    error instanceof Prisma.PrismaClientRustPanicError ||
+    name === "PrismaClientRustPanicError"
+  ) {
     return {
       status: 500,
       code: "DATABASE_ENGINE_ERROR",
@@ -203,8 +199,76 @@ export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
       message: `Lỗi nội bộ Prisma engine khi dùng ${dbLabel}.`,
     };
   }
-
   return null;
+}
+
+/**
+ * Classifies Prisma / DB errors across BOTH @prisma/client (PostgreSQL)
+ * and node_modules/.prisma/mysql-client (MySQL) without relying solely on instanceof.
+ */
+export function classifyDatabaseError(error: unknown): DbErrorInfo | null {
+  const provider = getDbProviderSafe();
+  const dbLabel = getDbDisplayName(provider);
+  const envName = getDbEnvVarName(provider);
+  const { name, code, message } = getErrorMeta(error);
+
+  if (isDatabaseConfigFailure(error, name, message)) {
+    return {
+      status: 500,
+      code: "DATABASE_CONFIG_ERROR",
+      provider: error instanceof DatabaseConfigError ? error.provider : provider,
+      message,
+    };
+  }
+
+  const isKnown =
+    error instanceof Prisma.PrismaClientKnownRequestError ||
+    (name === "PrismaClientKnownRequestError" && Boolean(code));
+  if (isKnown && code) {
+    const known = classifyKnownPrismaCode(code, provider, dbLabel, envName);
+    if (known) return known;
+  }
+
+  return classifyPrismaRuntimeError(error, name, code, message, provider, dbLabel);
+}
+
+function buildDbErrorResponse(dbError: DbErrorInfo, error: unknown) {
+  const isDev = process.env.NODE_ENV !== "production";
+  const requestId = dbError.status >= 500 ? crypto.randomUUID() : undefined;
+  if (dbError.status >= 500) {
+    console.error(
+      `[DB_ERROR:${dbError.provider}] requestId=${requestId} code=${dbError.code} dbCode=${dbError.dbCode ?? "none"} message=${dbError.message}`,
+      dbError.hint ? `hint=${dbError.hint}` : "",
+      error,
+    );
+  }
+  return NextResponse.json(
+    {
+      success: false,
+      error: {
+        code: dbError.code,
+        message: dbError.message,
+        provider: dbError.provider,
+        ...(requestId ? { requestId } : {}),
+        ...(dbError.dbCode ? { dbCode: dbError.dbCode } : {}),
+        ...(isDev && dbError.hint ? { hint: dbError.hint } : {}),
+      },
+    },
+    { status: dbError.status },
+  );
+}
+
+function buildValidationErrorResponse(error: ZodError) {
+  const messages = error.errors
+    .map((e) => `${e.path.join(".")}: ${e.message}`)
+    .join("; ");
+  return NextResponse.json(
+    {
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: messages },
+    },
+    { status: 400 },
+  );
 }
 
 export function handleApiError(error: unknown) {
@@ -216,43 +280,12 @@ export function handleApiError(error: unknown) {
   }
 
   if (error instanceof ZodError) {
-    const messages = error.errors
-      .map((e) => `${e.path.join(".")}: ${e.message}`)
-      .join("; ");
-    return NextResponse.json(
-      {
-        success: false,
-        error: { code: "VALIDATION_ERROR", message: messages },
-      },
-      { status: 400 },
-    );
+    return buildValidationErrorResponse(error);
   }
 
   const dbError = classifyDatabaseError(error);
   if (dbError) {
-    const isDev = process.env.NODE_ENV !== "production";
-    const requestId = dbError.status >= 500 ? crypto.randomUUID() : undefined;
-    if (dbError.status >= 500) {
-      console.error(
-        `[DB_ERROR:${dbError.provider}] requestId=${requestId} code=${dbError.code} dbCode=${dbError.dbCode ?? "none"} message=${dbError.message}`,
-        dbError.hint ? `hint=${dbError.hint}` : "",
-        error,
-      );
-    }
-    return NextResponse.json(
-      {
-        success: false,
-        error: {
-          code: dbError.code,
-          message: dbError.message,
-          provider: dbError.provider,
-          ...(requestId ? { requestId } : {}),
-          ...(dbError.dbCode ? { dbCode: dbError.dbCode } : {}),
-          ...(isDev && dbError.hint ? { hint: dbError.hint } : {}),
-        },
-      },
-      { status: dbError.status },
-    );
+    return buildDbErrorResponse(dbError, error);
   }
 
   const requestId = crypto.randomUUID();

@@ -5,6 +5,7 @@ import { JWT_SECRET, JWT_EXPIRES_IN } from "@/config/constants";
 import { ApiError } from "@/common/filters/api-error";
 import { recordAuditLog } from "@/common/decorators/audit";
 import { resolveUpdatedUsername } from "@/common/utils/username";
+import { buildPersonUpdateData } from "@/modules/persons/persons.service";
 
 export async function signAuthToken(user: {
   id: string;
@@ -62,39 +63,22 @@ async function findUserByIdentifier(identifier: string) {
   return { user: matches[0] ?? null, loginBy: "email" as const };
 }
 
-export async function login(identifier: string, password: string) {
-  const normalized = identifier.trim();
-  const { user, loginBy } = await findUserByIdentifier(normalized);
-
-  if (!user || !user.isActive) {
-    throw new ApiError(
-      401,
-      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
-      "INVALID_CREDENTIALS",
-    );
-  }
-
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
-    throw new ApiError(
-      401,
-      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
-      "INVALID_CREDENTIALS",
-    );
-  }
-
+async function buildSessionResponse(user: {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: string;
+  branchId: string | null;
+  teamId: string | null;
+  personId: string | null;
+  branch: { id: string; code: string; name: string } | null;
+  team: { id: string; code: string; name: string } | null;
+}) {
   const token = await signAuthToken({
     id: user.id,
     username: user.username,
     role: user.role,
-  });
-
-  await recordAuditLog({
-    userId: user.id,
-    action: "LOGIN",
-    entityType: "User",
-    entityId: user.id,
-    details: { username: user.username, role: user.role, loginBy },
   });
 
   return {
@@ -114,13 +98,47 @@ export async function login(identifier: string, password: string) {
   };
 }
 
+async function verifyLoginCredentials(identifier: string, password: string) {
+  const { user, loginBy } = await findUserByIdentifier(identifier.trim());
+
+  if (!user || !user.isActive) {
+    throw new ApiError(
+      401,
+      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
+      "INVALID_CREDENTIALS",
+    );
+  }
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) {
+    throw new ApiError(
+      401,
+      "Tên đăng nhập, email hoặc mật khẩu không đúng.",
+      "INVALID_CREDENTIALS",
+    );
+  }
+
+  return { user, loginBy };
+}
+
+export async function login(identifier: string, password: string) {
+  const { user, loginBy } = await verifyLoginCredentials(identifier, password);
+
+  await recordAuditLog({
+    userId: user.id,
+    action: "LOGIN",
+    entityType: "User",
+    entityId: user.id,
+    details: { username: user.username, role: user.role, loginBy },
+  });
+
+  return buildSessionResponse(user);
+}
+
 export async function refreshSession(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
-      branch: { select: { id: true, code: true, name: true } },
-      team: { select: { id: true, code: true, name: true } },
-    },
+    include: loginUserInclude,
   });
 
   if (!user || !user.isActive) {
@@ -131,27 +149,7 @@ export async function refreshSession(userId: string) {
     );
   }
 
-  const token = await signAuthToken({
-    id: user.id,
-    username: user.username,
-    role: user.role,
-  });
-
-  return {
-    token,
-    user: {
-      id: user.id,
-      username: user.username,
-      fullName: user.fullName,
-      avatarUrl: user.avatarUrl,
-      role: user.role,
-      branchId: user.branchId,
-      teamId: user.teamId,
-      personId: user.personId,
-      branch: user.branch,
-      team: user.team,
-    },
-  };
+  return buildSessionResponse(user);
 }
 
 const profileSelect = {
@@ -261,18 +259,9 @@ export async function updateProfile(
     }
 
     if (existing.personId) {
-      const personData: Record<string, unknown> = {};
-      if (trimmedName) personData.fullName = trimmedName;
-      if (data.phapDanh !== undefined) personData.phapDanh = data.phapDanh || null;
-      if (data.dateOfBirth !== undefined) {
-        personData.dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
-      }
-      if (data.gender !== undefined) personData.gender = data.gender;
-      if (data.phone !== undefined) personData.phone = data.phone || null;
-      if (data.email !== undefined) personData.email = data.email || null;
-      if (data.address !== undefined) personData.address = data.address || null;
-
-      if (Object.keys(personData).length > 0) {
+      const personData = buildPersonUpdateData(data);
+      const hasPersonFields = Object.values(personData).some((v) => v !== undefined);
+      if (hasPersonFields) {
         await tx.person.update({
           where: { id: existing.personId },
           data: personData,
@@ -292,6 +281,32 @@ export async function updateProfile(
   return getProfile(userId);
 }
 
+async function verifyAndHashPasswordChange(
+  currentHash: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<string> {
+  const isCurrentValid = await bcrypt.compare(currentPassword, currentHash);
+  if (!isCurrentValid) {
+    throw new ApiError(
+      400,
+      "Mật khẩu hiện tại không chính xác.",
+      "INVALID_PASSWORD",
+    );
+  }
+
+  const isSamePassword = await bcrypt.compare(newPassword, currentHash);
+  if (isSamePassword) {
+    throw new ApiError(
+      400,
+      "Mật khẩu mới phải khác mật khẩu hiện tại.",
+      "SAME_PASSWORD",
+    );
+  }
+
+  return bcrypt.hash(newPassword, 10);
+}
+
 export async function changePassword(
   userId: string,
   currentPassword: string,
@@ -306,25 +321,12 @@ export async function changePassword(
     throw new ApiError(404, "Không tìm thấy tài khoản.", "NOT_FOUND");
   }
 
-  const isCurrentValid = await bcrypt.compare(currentPassword, user.passwordHash);
-  if (!isCurrentValid) {
-    throw new ApiError(
-      400,
-      "Mật khẩu hiện tại không chính xác.",
-      "INVALID_PASSWORD",
-    );
-  }
+  const newHash = await verifyAndHashPasswordChange(
+    user.passwordHash,
+    currentPassword,
+    newPassword,
+  );
 
-  const isSamePassword = await bcrypt.compare(newPassword, user.passwordHash);
-  if (isSamePassword) {
-    throw new ApiError(
-      400,
-      "Mật khẩu mới phải khác mật khẩu hiện tại.",
-      "SAME_PASSWORD",
-    );
-  }
-
-  const newHash = await bcrypt.hash(newPassword, 10);
   await prisma.user.update({
     where: { id: userId },
     data: { passwordHash: newHash },

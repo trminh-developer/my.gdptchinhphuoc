@@ -274,16 +274,23 @@ export const api = {
     apiFetch<{ reset: boolean; message: string }>(`/api/v1/users/${id}/reset-password`, { method: 'POST' }),
 
   getAuditLogs: (
-    params: number | { limit?: number; date?: string; from?: string; to?: string; action?: string } = 50,
+    params: number | { limit?: number; page?: number; date?: string; from?: string; to?: string; action?: string } = 50,
   ) => {
     const opts = typeof params === 'number' ? { limit: params } : params;
     const qs = new URLSearchParams();
     if (opts.limit) qs.set('limit', String(opts.limit));
+    if (opts.page) qs.set('page', String(opts.page));
     if (opts.date) qs.set('date', opts.date);
     if (opts.from) qs.set('from', opts.from);
     if (opts.to) qs.set('to', opts.to);
     if (opts.action) qs.set('action', opts.action);
-    return apiFetch<any[]>(`/api/v1/audit-logs?${qs.toString()}`);
+    return apiFetch<{
+      items: any[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/api/v1/audit-logs?${qs.toString()}`);
   },
   getReports: () => apiFetch<any>('/api/v1/reports'),
 

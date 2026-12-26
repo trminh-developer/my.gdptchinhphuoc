@@ -8,20 +8,42 @@ import {
 } from "@/common/guards/auth-guard";
 import { recordAuditLog } from "@/common/decorators/audit";
 
+const TEAM_MANAGER_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.GIA_TRUONG,
+  UserRole.BAN_THUONG_VU,
+  UserRole.DOAN_TRUONG,
+  UserRole.DOAN_PHO,
+];
+
+const TEAM_BRANCH_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  teamLeaderTitle: true,
+  teamDeputyTitle: true,
+} as const;
+
+async function assertBranchExists(branchId: string, notFoundMessage: string) {
+  const branch = await prisma.branch.findUnique({ where: { id: branchId } });
+  if (!branch) {
+    throw new ApiError(404, notFoundMessage, "NOT_FOUND");
+  }
+}
+
+async function assertUniqueTeamCode(code: string) {
+  const existing = await prisma.team.findUnique({ where: { code } });
+  if (existing) {
+    throw new ApiError(409, `Mã đội "${code}" đã tồn tại.`, "DUPLICATE_CODE");
+  }
+}
+
 export async function listTeams(branchId?: string) {
   return prisma.team.findMany({
     where: branchId ? { branchId } : undefined,
     orderBy: [{ branch: { displayOrder: "asc" } }, { displayOrder: "asc" }],
     include: {
-      branch: {
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          teamLeaderTitle: true,
-          teamDeputyTitle: true,
-        },
-      },
+      branch: { select: TEAM_BRANCH_SELECT },
       _count: {
         select: {
           currentDoanSinhs: { where: { status: DoanSinhStatus.ACTIVE } },
@@ -43,17 +65,10 @@ export async function getTeamById(id: string) {
     where: { id },
     include: {
       branch: true,
-      currentDoanSinhs: {
-        include: {
-          person: true,
-        },
-      },
+      currentDoanSinhs: { include: { person: true } },
       positionAssignments: {
         where: { status: AssignmentStatus.ACTIVE },
-        include: {
-          position: true,
-          person: true,
-        },
+        include: { position: true, person: true },
       },
     },
   });
@@ -72,25 +87,12 @@ export async function createTeam(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [
-    UserRole.ADMIN,
-    UserRole.GIA_TRUONG,
-    UserRole.BAN_THUONG_VU,
-    UserRole.DOAN_TRUONG,
-    UserRole.DOAN_PHO,
-  ]);
+  requireRoles(actor, TEAM_MANAGER_ROLES);
   assertBranchAccess(actor, data.branchId);
-
-  const branch = await prisma.branch.findUnique({ where: { id: data.branchId } });
-  if (!branch) {
-    throw new ApiError(404, "Không tìm thấy ngành.", "NOT_FOUND");
-  }
+  await assertBranchExists(data.branchId, "Không tìm thấy ngành.");
 
   const code = data.code.trim().toUpperCase();
-  const existing = await prisma.team.findUnique({ where: { code } });
-  if (existing) {
-    throw new ApiError(409, `Mã đội "${code}" đã tồn tại.`, "DUPLICATE_CODE");
-  }
+  await assertUniqueTeamCode(code);
 
   const created = await prisma.team.create({
     data: {
@@ -99,17 +101,7 @@ export async function createTeam(
       name: data.name.trim(),
       displayOrder: data.displayOrder ?? 0,
     },
-    include: {
-      branch: {
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          teamLeaderTitle: true,
-          teamDeputyTitle: true,
-        },
-      },
-    },
+    include: { branch: { select: TEAM_BRANCH_SELECT } },
   });
 
   await recordAuditLog({
@@ -133,13 +125,7 @@ export async function updateTeam(
   },
   actor: AuthUser,
 ) {
-  requireRoles(actor, [
-    UserRole.ADMIN,
-    UserRole.GIA_TRUONG,
-    UserRole.BAN_THUONG_VU,
-    UserRole.DOAN_TRUONG,
-    UserRole.DOAN_PHO,
-  ]);
+  requireRoles(actor, TEAM_MANAGER_ROLES);
 
   const existing = await prisma.team.findUnique({ where: { id } });
   if (!existing) {
@@ -149,18 +135,12 @@ export async function updateTeam(
 
   if (data.branchId && data.branchId !== existing.branchId) {
     assertBranchAccess(actor, data.branchId);
-    const branch = await prisma.branch.findUnique({ where: { id: data.branchId } });
-    if (!branch) {
-      throw new ApiError(404, "Không tìm thấy ngành mới.", "NOT_FOUND");
-    }
+    await assertBranchExists(data.branchId, "Không tìm thấy ngành mới.");
   }
 
   const newCode = data.code?.trim().toUpperCase();
   if (newCode && newCode !== existing.code) {
-    const dup = await prisma.team.findUnique({ where: { code: newCode } });
-    if (dup) {
-      throw new ApiError(409, `Mã đội "${newCode}" đã tồn tại.`, "DUPLICATE_CODE");
-    }
+    await assertUniqueTeamCode(newCode);
   }
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -172,17 +152,7 @@ export async function updateTeam(
         ...(data.name !== undefined ? { name: data.name.trim() } : {}),
         ...(data.displayOrder !== undefined ? { displayOrder: data.displayOrder } : {}),
       },
-      include: {
-        branch: {
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            teamLeaderTitle: true,
-            teamDeputyTitle: true,
-          },
-        },
-      },
+      include: { branch: { select: TEAM_BRANCH_SELECT } },
     });
 
     if (data.branchId && data.branchId !== existing.branchId) {
@@ -211,13 +181,7 @@ export async function updateTeam(
 }
 
 export async function deleteTeam(id: string, actor: AuthUser) {
-  requireRoles(actor, [
-    UserRole.ADMIN,
-    UserRole.GIA_TRUONG,
-    UserRole.BAN_THUONG_VU,
-    UserRole.DOAN_TRUONG,
-    UserRole.DOAN_PHO,
-  ]);
+  requireRoles(actor, TEAM_MANAGER_ROLES);
 
   const existing = await prisma.team.findUnique({ where: { id } });
   if (!existing) {

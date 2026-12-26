@@ -4,7 +4,7 @@ import {
   getDbProvider,
   getDbProviderSafe,
   type DbProvider,
-} from "@/lib/db-provider";
+} from "./db-provider";
 
 export class DatabaseConfigError extends Error {
   code: string;

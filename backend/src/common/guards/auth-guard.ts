@@ -15,22 +15,28 @@ export interface AuthUser {
   personId: string | null;
 }
 
-export async function getAuthUser(req: NextRequest): Promise<AuthUser> {
+const BRANCH_SCOPED_ROLES = new Set<UserRole>([
+  UserRole.DOAN_TRUONG,
+  UserRole.DOAN_PHO,
+  UserRole.PHU_TRACH_DOI,
+]);
+
+function extractRequestToken(req: NextRequest): string {
   const authHeader = req.headers.get("authorization");
-  let token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-
-  if (!token) {
-    token = req.cookies.get("gdpt_token")?.value ?? null;
-  }
-
+  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const token = bearer ?? req.cookies.get("gdpt_token")?.value ?? null;
   if (!token) {
     throw new ApiError(401, "Vui lòng đăng nhập để tiếp tục.", "UNAUTHORIZED");
   }
+  return token;
+}
 
-  let userId: string | undefined;
+async function verifyTokenSubject(token: string): Promise<string> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    userId = typeof payload.sub === "string" ? payload.sub : undefined;
+    if (typeof payload.sub === "string" && payload.sub.length > 0) {
+      return payload.sub;
+    }
   } catch {
     throw new ApiError(
       401,
@@ -38,11 +44,10 @@ export async function getAuthUser(req: NextRequest): Promise<AuthUser> {
       "UNAUTHORIZED",
     );
   }
+  throw new ApiError(401, "Token không hợp lệ.", "UNAUTHORIZED");
+}
 
-  if (!userId) {
-    throw new ApiError(401, "Token không hợp lệ.", "UNAUTHORIZED");
-  }
-
+async function loadActiveAuthUser(userId: string): Promise<AuthUser> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -76,6 +81,12 @@ export async function getAuthUser(req: NextRequest): Promise<AuthUser> {
   };
 }
 
+export async function getAuthUser(req: NextRequest): Promise<AuthUser> {
+  const token = extractRequestToken(req);
+  const userId = await verifyTokenSubject(token);
+  return loadActiveAuthUser(userId);
+}
+
 export function requireRoles(user: AuthUser, allowedRoles: UserRole[]) {
   if (!allowedRoles.includes(user.role)) {
     throw new ApiError(
@@ -94,23 +105,23 @@ export function isUnitLevel(user: AuthUser) {
   );
 }
 
+function assertSameBranch(user: AuthUser, targetBranchId: string | null | undefined) {
+  if (!user.branchId || user.branchId !== targetBranchId) {
+    throw new ApiError(
+      403,
+      "Bạn chỉ được thao tác trong phạm vi ngành được phân công (BR16).",
+      "FORBIDDEN",
+    );
+  }
+}
+
 export function assertBranchAccess(
   user: AuthUser,
   targetBranchId: string | null | undefined,
 ) {
   if (isUnitLevel(user)) return;
-  if (
-    user.role === UserRole.DOAN_TRUONG ||
-    user.role === UserRole.DOAN_PHO ||
-    user.role === UserRole.PHU_TRACH_DOI
-  ) {
-    if (!user.branchId || user.branchId !== targetBranchId) {
-      throw new ApiError(
-        403,
-        "Bạn chỉ được thao tác trong phạm vi ngành được phân công (BR16).",
-        "FORBIDDEN",
-      );
-    }
+  if (BRANCH_SCOPED_ROLES.has(user.role)) {
+    assertSameBranch(user, targetBranchId);
     return;
   }
   throw new ApiError(
@@ -127,12 +138,8 @@ export function assertTeamAccess(
 ) {
   if (isUnitLevel(user)) return;
   if (user.role === UserRole.DOAN_TRUONG || user.role === UserRole.DOAN_PHO) {
-    if (targetBranchId && user.branchId !== targetBranchId) {
-      throw new ApiError(
-        403,
-        "Bạn chỉ được thao tác trong phạm vi ngành được phân công (BR16).",
-        "FORBIDDEN",
-      );
+    if (targetBranchId) {
+      assertSameBranch(user, targetBranchId);
     }
     return;
   }

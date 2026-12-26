@@ -7,6 +7,12 @@ import { notifyUsersForNewActivity } from "@/modules/notifications/notifications
 
 const DEFAULT_ACTIVITY_DURATION_MS = 2 * 60 * 60 * 1000;
 
+const ACTIVITY_RELATIONS_INCLUDE = {
+  branch: { select: { id: true, code: true, name: true } },
+  team: { select: { id: true, code: true, name: true } },
+  picPerson: { select: { id: true, fullName: true, phapDanh: true } },
+} as const;
+
 export function resolveActivityStatus(
   currentStatus: ActivityStatus,
   startTime: Date | string,
@@ -76,9 +82,20 @@ function assertCanManageActivities(actor: AuthUser) {
   }
 }
 
-export async function listActivities(user: AuthUser, filter?: { branchId?: string; status?: ActivityStatus }) {
-  await syncActivityStatuses();
+function assertValidActivityTimeRange(startTime: Date, endTime: Date | null) {
+  if (endTime && endTime < startTime) {
+    throw new ApiError(
+      400,
+      "Thời gian kết thúc phải sau thời gian bắt đầu.",
+      "VALIDATION_ERROR",
+    );
+  }
+}
 
+function buildActivityListWhere(
+  user: AuthUser,
+  filter?: { branchId?: string; status?: ActivityStatus },
+): Record<string, unknown> {
   const where: Record<string, unknown> = {};
   if (filter?.branchId) where.branchId = filter.branchId;
   if (filter?.status) where.status = filter.status;
@@ -89,14 +106,20 @@ export async function listActivities(user: AuthUser, filter?: { branchId?: strin
       { branchId: user.branchId },
     ];
   }
+  return where;
+}
+
+export async function listActivities(
+  user: AuthUser,
+  filter?: { branchId?: string; status?: ActivityStatus },
+) {
+  await syncActivityStatuses();
 
   return prisma.activity.findMany({
-    where,
+    where: buildActivityListWhere(user, filter),
     include: {
       organization: { select: { id: true, name: true } },
-      branch: { select: { id: true, code: true, name: true } },
-      team: { select: { id: true, code: true, name: true } },
-      picPerson: { select: { id: true, fullName: true, phapDanh: true } },
+      ...ACTIVITY_RELATIONS_INCLUDE,
       _count: { select: { attendances: true } },
     },
     orderBy: { startTime: "desc" },
@@ -120,8 +143,9 @@ export async function createActivity(
     status?: ActivityStatus;
   },
 ) {
-  let orgId = input.organizationId ?? null;
   assertCanManageActivities(actor);
+
+  let orgId = input.organizationId ?? null;
   if (input.scopeType === ActivityScope.UNIT && !orgId) {
     const org = await prisma.organization.findFirst();
     orgId = org?.id ?? null;
@@ -129,13 +153,7 @@ export async function createActivity(
 
   const startDate = new Date(input.startTime);
   const endDate = input.endTime ? new Date(input.endTime) : null;
-  if (endDate && endDate < startDate) {
-    throw new ApiError(
-      400,
-      "Thời gian kết thúc phải sau thời gian bắt đầu.",
-      "VALIDATION_ERROR",
-    );
-  }
+  assertValidActivityTimeRange(startDate, endDate);
 
   const resolvedStatus = resolveActivityStatus(
     input.status ?? ActivityStatus.PLANNED,
@@ -159,11 +177,7 @@ export async function createActivity(
       status: resolvedStatus,
       createdById: actor.id,
     },
-    include: {
-      branch: { select: { id: true, code: true, name: true } },
-      team: { select: { id: true, code: true, name: true } },
-      picPerson: { select: { id: true, fullName: true, phapDanh: true } },
-    },
+    include: ACTIVITY_RELATIONS_INCLUDE,
   });
 
   await recordAuditLog({
@@ -215,13 +229,7 @@ export async function updateActivity(
         : null
       : existing.endTime;
 
-  if (nextEndTime && nextEndTime < nextStartTime) {
-    throw new ApiError(
-      400,
-      "Thời gian kết thúc phải sau thời gian bắt đầu.",
-      "VALIDATION_ERROR",
-    );
-  }
+  assertValidActivityTimeRange(nextStartTime, nextEndTime);
 
   const nextStatus = resolveActivityStatus(
     input.status ?? existing.status,
@@ -244,11 +252,7 @@ export async function updateActivity(
       ...(input.picPersonId !== undefined ? { picPersonId: input.picPersonId } : {}),
       status: nextStatus,
     },
-    include: {
-      branch: { select: { id: true, code: true, name: true } },
-      team: { select: { id: true, code: true, name: true } },
-      picPerson: { select: { id: true, fullName: true, phapDanh: true } },
-    },
+    include: ACTIVITY_RELATIONS_INCLUDE,
   });
 
   await recordAuditLog({
@@ -270,7 +274,10 @@ export async function deleteActivity(actor: AuthUser, id: string) {
   }
 
   await prisma.$transaction(async (tx) => {
-    const attendances = await tx.attendance.findMany({ where: { activityId: id }, select: { id: true } });
+    const attendances = await tx.attendance.findMany({
+      where: { activityId: id },
+      select: { id: true },
+    });
     if (attendances.length > 0) {
       await tx.attendanceHistory.deleteMany({
         where: { attendanceId: { in: attendances.map((a) => a.id) } },

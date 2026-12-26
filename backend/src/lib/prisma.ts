@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { PrismaClient } from "@prisma/client";
-import { getDbProvider, type DbProvider } from "@/lib/db-provider";
+import { getDbProvider, type DbProvider } from "@/config/db-provider";
 import { validateDatabaseEnv } from "@/config/env";
 
 declare const __non_webpack_require__: NodeRequire | undefined;
@@ -75,4 +75,4 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
   },
 });
 
-export { getDbProvider, getDbProviderSafe, getDbDisplayName, getDbEnvVarName } from "@/lib/db-provider";
+export { getDbProvider, getDbProviderSafe, getDbDisplayName, getDbEnvVarName } from "@/config/db-provider";

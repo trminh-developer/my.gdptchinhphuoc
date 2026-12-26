@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import {
   AssignmentStatus,
   DoanSinhStatus,
@@ -9,22 +8,24 @@ import {
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/common/filters/api-error";
 import {
-  generateUniqueUsername,
-  resolveUpdatedUsername,
-} from "@/common/utils/username";
-import {
   AuthUser,
   assertBranchAccess,
   assertTeamAccess,
   isUnitLevel,
 } from "@/common/guards/auth-guard";
 import {
+  buildPersonUpdateData,
+  cleanupOrphanedPerson,
+  DEFAULT_MEMBER_PASSWORD,
+  endActiveMemberPositions,
   normalizePersonData,
   PersonInput,
+  prepareMemberAccountCredentials,
+  syncLinkedMemberUser,
 } from "@/modules/persons/persons.service";
 import { recordAuditLog } from "@/common/decorators/audit";
 
-export async function listDoanSinhs(
+function buildDoanSinhListWhere(
   filters: {
     search?: string;
     branchId?: string;
@@ -32,14 +33,11 @@ export async function listDoanSinhs(
     status?: DoanSinhStatus;
   },
   actor: AuthUser,
-) {
+): Prisma.DoanSinhWhereInput {
   const where: Prisma.DoanSinhWhereInput = {};
 
   if (!isUnitLevel(actor)) {
-    if (
-      actor.role === UserRole.DOAN_TRUONG ||
-      actor.role === UserRole.DOAN_PHO
-    ) {
+    if (actor.role === UserRole.DOAN_TRUONG || actor.role === UserRole.DOAN_PHO) {
       where.currentBranchId = actor.branchId ?? "__NONE__";
       if (filters.teamId) where.currentTeamId = filters.teamId;
     } else if (actor.role === UserRole.PHU_TRACH_DOI) {
@@ -64,16 +62,49 @@ export async function listDoanSinhs(
     ];
   }
 
+  return where;
+}
+
+async function assertUniqueDoanSinhCode(code: string) {
+  const existing = await prisma.doanSinh.findUnique({ where: { code } });
+  if (existing) {
+    throw new ApiError(
+      409,
+      `Mã Đoàn sinh "${code}" đã tồn tại.`,
+      "DUPLICATE_CODE",
+    );
+  }
+}
+
+async function assertTeamBelongsToBranch(teamId: string, branchId: string) {
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (!team || team.branchId !== branchId) {
+    throw new ApiError(
+      400,
+      "Đội được chọn không thuộc ngành đã chọn (BR07).",
+      "INVALID_TEAM_BRANCH",
+    );
+  }
+}
+
+export async function listDoanSinhs(
+  filters: {
+    search?: string;
+    branchId?: string;
+    teamId?: string;
+    status?: DoanSinhStatus;
+  },
+  actor: AuthUser,
+) {
   return prisma.doanSinh.findMany({
-    where,
+    where: buildDoanSinhListWhere(filters, actor),
     include: {
       person: {
         include: {
+          user: { select: { avatarUrl: true } },
           positionAssignments: {
             where: { status: AssignmentStatus.ACTIVE },
-            include: {
-              position: true,
-            },
+            include: { position: true },
           },
         },
       },
@@ -92,6 +123,7 @@ export async function getDoanSinhById(id: string, actor: AuthUser) {
       currentTeam: true,
       person: {
         include: {
+          user: { select: { avatarUrl: true } },
           positionAssignments: {
             include: {
               position: true,
@@ -158,55 +190,32 @@ export async function createDoanSinh(
 ) {
   assertBranchAccess(actor, data.currentBranchId);
 
-  const existing = await prisma.doanSinh.findUnique({
-    where: { code: data.code.trim() },
-  });
-  if (existing) {
-    throw new ApiError(
-      409,
-      `Mã Đoàn sinh "${data.code}" đã tồn tại.`,
-      "DUPLICATE_CODE",
-    );
-  }
+  const code = data.code.trim();
+  await assertUniqueDoanSinhCode(code);
 
   if (data.currentTeamId) {
-    const team = await prisma.team.findUnique({
-      where: { id: data.currentTeamId },
-    });
-    if (!team || team.branchId !== data.currentBranchId) {
-      throw new ApiError(
-        400,
-        "Đội được chọn không thuộc ngành đã chọn (BR07).",
-        "INVALID_TEAM_BRANCH",
-      );
-    }
+    await assertTeamBelongsToBranch(data.currentTeamId, data.currentBranchId);
   }
 
   const joinDate = data.joinDate ? new Date(data.joinDate) : new Date();
-  const autoUsername = await generateUniqueUsername(data.fullName, data.code);
-
-  const defaultPasswordHash = await bcrypt.hash("123456", 10);
+  const { username: autoUsername, passwordHash } =
+    await prepareMemberAccountCredentials(data.fullName, data.code);
+  const status = data.status ?? DoanSinhStatus.ACTIVE;
 
   const created = await prisma.$transaction(async (tx) => {
-    const person = await tx.person.create({
-      data: normalizePersonData(data),
-    });
+    const person = await tx.person.create({ data: normalizePersonData(data) });
 
     const ds = await tx.doanSinh.create({
       data: {
-        code: data.code.trim(),
+        code,
         personId: person.id,
         currentBranchId: data.currentBranchId,
         currentTeamId: data.currentTeamId || null,
         joinDate,
-        status: data.status ?? DoanSinhStatus.ACTIVE,
+        status,
         notes: data.notes || null,
       },
-      include: {
-        person: true,
-        currentBranch: true,
-        currentTeam: true,
-      },
+      include: { person: true, currentBranch: true, currentTeam: true },
     });
 
     await tx.membershipHistory.create({
@@ -225,13 +234,13 @@ export async function createDoanSinh(
     await tx.user.create({
       data: {
         username: autoUsername,
-        passwordHash: defaultPasswordHash,
+        passwordHash,
         fullName: person.fullName,
         role: UserRole.DOAN_SINH,
         branchId: data.currentBranchId,
         teamId: data.currentTeamId || null,
         personId: person.id,
-        isActive: (data.status ?? DoanSinhStatus.ACTIVE) === DoanSinhStatus.ACTIVE,
+        isActive: status === DoanSinhStatus.ACTIVE,
       },
     });
 
@@ -255,7 +264,7 @@ export async function createDoanSinh(
     ...created,
     provisionedAccount: {
       username: autoUsername,
-      defaultPassword: "123456",
+      defaultPassword: DEFAULT_MEMBER_PASSWORD,
       role: UserRole.DOAN_SINH,
     },
   };
@@ -280,31 +289,12 @@ export async function updateDoanSinh(
 
   assertTeamAccess(actor, existing.currentTeamId, existing.currentBranchId);
 
-  const isStatusChanging = data.status && data.status !== existing.status;
+  const isStatusChanging = Boolean(data.status && data.status !== existing.status);
 
   const updated = await prisma.$transaction(async (tx) => {
     await tx.person.update({
       where: { id: existing.personId },
-      data: {
-        fullName: data.fullName?.trim(),
-        phapDanh:
-          data.phapDanh !== undefined
-            ? data.phapDanh?.trim() || null
-            : undefined,
-        dateOfBirth:
-          data.dateOfBirth !== undefined
-            ? data.dateOfBirth
-              ? new Date(data.dateOfBirth)
-              : null
-            : undefined,
-        gender: data.gender,
-        phone:
-          data.phone !== undefined ? data.phone?.trim() || null : undefined,
-        email:
-          data.email !== undefined ? data.email?.trim() || null : undefined,
-        address:
-          data.address !== undefined ? data.address?.trim() || null : undefined,
-      },
+      data: buildPersonUpdateData(data),
     });
 
     const ds = await tx.doanSinh.update({
@@ -313,67 +303,33 @@ export async function updateDoanSinh(
         status: data.status,
         notes: data.notes !== undefined ? data.notes || null : undefined,
       },
-      include: {
-        person: true,
-        currentBranch: true,
-        currentTeam: true,
-      },
+      include: { person: true, currentBranch: true, currentTeam: true },
     });
 
-    // Section 5.8: If status changes to LEFT/TRANSFERRED, end active position assignments and current membership
     if (
       isStatusChanging &&
       (data.status === DoanSinhStatus.LEFT ||
         data.status === DoanSinhStatus.TRANSFERRED)
     ) {
       const now = new Date();
-      await tx.positionAssignment.updateMany({
-        where: {
-          personId: existing.personId,
-          status: AssignmentStatus.ACTIVE,
-        },
-        data: {
-          status: AssignmentStatus.ENDED,
-          endDate: now,
-          note:
-            data.statusChangeReason ||
-            `Kết thúc do thay đổi trạng thái: ${data.status}`,
-        },
-      });
-
+      await endActiveMemberPositions(
+        tx,
+        existing.personId,
+        data.statusChangeReason || `Kết thúc do thay đổi trạng thái: ${data.status}`,
+        now,
+      );
       await tx.membershipHistory.updateMany({
         where: { doanSinhId: id, isCurrent: true },
         data: { isCurrent: false, endDate: now },
       });
     }
 
-    // Sync linked User account (fullName, username & isActive)
-    const linkedUser = await tx.user.findUnique({
-      where: { personId: existing.personId },
-      select: { id: true, role: true, username: true, fullName: true },
+    await syncLinkedMemberUser(tx, {
+      personId: existing.personId,
+      fallbackCode: existing.code,
+      nextFullName: data.fullName,
+      isActive: isStatusChanging ? data.status === DoanSinhStatus.ACTIVE : undefined,
     });
-    if (linkedUser) {
-      const trimmedName = data.fullName?.trim();
-      const nextUsername = await resolveUpdatedUsername({
-        currentUsername: linkedUser.username,
-        currentFullName: linkedUser.fullName,
-        nextFullName: trimmedName,
-        fallbackCode: existing.code,
-        userId: linkedUser.id,
-        db: tx,
-      });
-
-      await tx.user.update({
-        where: { id: linkedUser.id },
-        data: {
-          ...(trimmedName ? { fullName: trimmedName } : {}),
-          ...(nextUsername ? { username: nextUsername } : {}),
-          ...(isStatusChanging
-            ? { isActive: data.status === DoanSinhStatus.ACTIVE }
-            : {}),
-        },
-      });
-    }
 
     return ds;
   });
@@ -387,6 +343,29 @@ export async function updateDoanSinh(
   });
 
   return updated;
+}
+
+async function deleteDoanSinhDependencies(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  id: string,
+  attendanceIds: string[],
+  personId: string,
+  hasHuynhTruong: boolean,
+  linkedUserId?: string,
+) {
+  if (attendanceIds.length > 0) {
+    await tx.attendanceHistory.deleteMany({
+      where: { attendanceId: { in: attendanceIds } },
+    });
+    await tx.attendance.deleteMany({ where: { doanSinhId: id } });
+  }
+
+  await tx.membershipHistory.deleteMany({ where: { doanSinhId: id } });
+  await tx.doanSinh.delete({ where: { id } });
+
+  if (!hasHuynhTruong) {
+    await cleanupOrphanedPerson(tx, personId, linkedUserId);
+  }
 }
 
 export async function deleteDoanSinh(id: string, actor: AuthUser) {
@@ -417,36 +396,16 @@ export async function deleteDoanSinh(id: string, actor: AuthUser) {
     );
   }
 
-  await prisma.$transaction(async (tx) => {
-    const attendanceIds = existing.attendances.map((a) => a.id);
-    if (attendanceIds.length > 0) {
-      await tx.attendanceHistory.deleteMany({
-        where: { attendanceId: { in: attendanceIds } },
-      });
-      await tx.attendance.deleteMany({ where: { doanSinhId: id } });
-    }
-
-    await tx.membershipHistory.deleteMany({ where: { doanSinhId: id } });
-    await tx.doanSinh.delete({ where: { id } });
-
-    if (!existing.person.huynhTruong) {
-      await tx.positionAssignment.deleteMany({
-        where: { personId: existing.personId },
-      });
-      await tx.activity.updateMany({
-        where: { picPersonId: existing.personId },
-        data: { picPersonId: null },
-      });
-      if (existing.person.user) {
-        await tx.auditLog.updateMany({
-          where: { userId: existing.person.user.id },
-          data: { userId: null },
-        });
-        await tx.user.delete({ where: { id: existing.person.user.id } });
-      }
-      await tx.person.delete({ where: { id: existing.personId } });
-    }
-  });
+  await prisma.$transaction((tx) =>
+    deleteDoanSinhDependencies(
+      tx,
+      id,
+      existing.attendances.map((a) => a.id),
+      existing.personId,
+      Boolean(existing.person.huynhTruong),
+      existing.person.user?.id,
+    ),
+  );
 
   await recordAuditLog({
     userId: actor.id,

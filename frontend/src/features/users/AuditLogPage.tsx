@@ -1,40 +1,54 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Calendar, RefreshCw, AlertCircle } from "lucide-react";
+import { Calendar, RefreshCw, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { Card } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { api } from "../../services/api";
 
+const PAGE_SIZE = 50;
+
 export function AuditLogPage() {
   const [fromDate, setFromDate] = useState<string>("");
   const [toDate, setToDate] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
   const [logs, setLogs] = useState<any[]>([]);
+  const [total, setTotal] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLogs = useCallback(async (from: string, to: string) => {
+  const fetchLogs = useCallback(async (from: string, to: string, targetPage: number) => {
     setLoading(true);
     setError(null);
     try {
       const data = await api.getAuditLogs({
-        limit: 200,
+        limit: PAGE_SIZE,
+        page: targetPage,
         from: from || undefined,
         to: to || undefined,
       });
-      setLogs(data);
+      setLogs(data.items);
+      setTotal(data.total);
+      setTotalPages(data.totalPages);
+      setPage(data.page);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Không thể tải nhật ký hệ thống.",
       );
       setLogs([]);
+      setTotal(0);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchLogs(fromDate, toDate);
-  }, [fetchLogs, fromDate, toDate]);
+    fetchLogs(fromDate, toDate, page);
+  }, [fetchLogs, fromDate, toDate, page]);
+
+  const startIndex = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const endIndex = total === 0 ? 0 : startIndex + logs.length - 1;
 
   return (
     <div className="space-y-4">
@@ -57,7 +71,10 @@ export function AuditLogPage() {
                   type="date"
                   value={fromDate}
                   max={toDate || undefined}
-                  onChange={(e) => setFromDate(e.target.value)}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    setPage(1);
+                  }}
                   className="pl-8 pr-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-lg bg-white text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/25 focus:border-[#2F6B4F]"
                 />
               </div>
@@ -77,7 +94,10 @@ export function AuditLogPage() {
                   type="date"
                   value={toDate}
                   min={fromDate || undefined}
-                  onChange={(e) => setToDate(e.target.value)}
+                  onChange={(e) => {
+                    setToDate(e.target.value);
+                    setPage(1);
+                  }}
                   className="pl-8 pr-2.5 py-1.5 text-xs border border-[#CBD5E1] rounded-lg bg-white text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2F6B4F]/25 focus:border-[#2F6B4F]"
                 />
               </div>
@@ -86,11 +106,23 @@ export function AuditLogPage() {
 
           <div className="flex items-center justify-between lg:justify-end gap-3">
             <span className="text-xs text-[#64748B]">
-              Hiển thị <strong className="text-[#1E293B]">{logs.length}</strong> bản ghi
+              {total === 0 ? (
+                <>
+                  Hiển thị <strong className="text-[#1E293B]">0</strong> bản ghi
+                </>
+              ) : (
+                <>
+                  Hiển thị{" "}
+                  <strong className="text-[#1E293B]">
+                    {startIndex}–{endIndex}
+                  </strong>{" "}
+                  / <strong className="text-[#1E293B]">{total.toLocaleString("vi-VN")}</strong> bản ghi
+                </>
+              )}
             </span>
             <button
               type="button"
-              onClick={() => fetchLogs(fromDate, toDate)}
+              onClick={() => fetchLogs(fromDate, toDate, page)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2F6B4F] text-white hover:bg-[#1E4634] disabled:opacity-50 transition-colors"
             >
@@ -157,6 +189,35 @@ export function AuditLogPage() {
             </tbody>
           </table>
         </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-[#E2E8F0] text-xs text-[#64748B]">
+            <span>
+              Trang <strong className="text-[#1E293B]">{page}</strong> /{" "}
+              <strong className="text-[#1E293B]">{totalPages}</strong>
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={loading || page <= 1}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-[#1E293B] hover:bg-[#F7F9FC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Trước
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={loading || page >= totalPages}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-[#1E293B] hover:bg-[#F7F9FC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Sau
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );
